@@ -1,8 +1,25 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'bun:test'
+import { describe, it, expect, beforeAll, beforeEach, mock } from 'bun:test'
 import { Database } from 'bun:sqlite'
 import { migrate, upsertUser } from '../src/db/schema'
 import { createApp } from '../src/index'
 import { signToken } from '../src/lib/jwt'
+
+const mockEnsureRepo = mock(async (_token: string, _login: string) => {})
+const mockListRepoFiles = mock(async (_token: string, _login: string): Promise<Array<{ name: string; sha: string }>> => [])
+const mockGetFileWithCommitTime = mock(async (_token: string, _login: string, name: string, sha: string) => ({
+  name,
+  content: '',
+  sha,
+  remoteCommitTime: 0,
+}))
+const mockPutFile = mock(async (_token: string, _login: string, _name: string, _content: string, _sha: string | null) => {})
+
+mock.module('../src/lib/github', () => ({
+  ensureRepo: mockEnsureRepo,
+  listRepoFiles: mockListRepoFiles,
+  getFileWithCommitTime: mockGetFileWithCommitTime,
+  putFile: mockPutFile,
+}))
 
 beforeAll(() => {
   process.env.JWT_SECRET = 'test-secret-at-least-32-chars-longx'
@@ -138,5 +155,139 @@ describe('GET /me', () => {
     expect(body.login).toBe('alice')
     expect(body.github_id).toBe(42)
     expect(body.avatar_url).toBe('https://example.com/a.png')
+  })
+})
+
+describe('POST /sync', () => {
+  function makeUser(overrides: Partial<{ github_token_scope: string; github_access_token: string }> = {}) {
+    upsertUser(db, {
+      github_id: 100,
+      login: 'syncuser',
+      avatar_url: null,
+      github_access_token: overrides.github_access_token ?? 'ghs_token',
+      github_token_scope: overrides.github_token_scope ?? 'read:user,repo',
+    })
+  }
+
+  async function makeToken() {
+    return signToken({ sub: '100', login: 'syncuser' })
+  }
+
+  beforeEach(() => {
+    mockEnsureRepo.mockReset()
+    mockListRepoFiles.mockReset()
+    mockGetFileWithCommitTime.mockReset()
+    mockPutFile.mockReset()
+    mockListRepoFiles.mockImplementation(async () => [])
+  })
+
+  it('returns 401 with no Authorization header', async () => {
+    const res = await app.request('/sync', {
+      method: 'POST',
+      body: '[]',
+      headers: { 'Content-Type': 'application/json' },
+    })
+    expect(res.status).toBe(401)
+  })
+
+  it('returns 403 when user lacks repo scope', async () => {
+    makeUser({ github_token_scope: 'read:user' })
+    const token = await makeToken()
+    const res = await app.request('/sync', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: '[]',
+    })
+    expect(res.status).toBe(403)
+    const body = await res.json() as { error: string }
+    expect(body.error).toBe('repo_scope_required')
+  })
+
+  it('pushes local-only file to GitHub and returns it', async () => {
+    makeUser()
+    const token = await makeToken()
+    mockListRepoFiles.mockImplementation(async () => [])
+    const payload = [{ name: 'hello.md', content: '# Hi', updatedAt: 1000 }]
+    const res = await app.request('/sync', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    expect(res.status).toBe(200)
+    expect(mockPutFile).toHaveBeenCalledTimes(1)
+    const body = await res.json() as typeof payload
+    expect(body[0].name).toBe('hello.md')
+    expect(body[0].content).toBe('# Hi')
+  })
+
+  it('returns remote-only file without pushing', async () => {
+    makeUser()
+    const token = await makeToken()
+    mockListRepoFiles.mockImplementation(async () => [{ name: 'remote.md', sha: 'abc' }])
+    mockGetFileWithCommitTime.mockImplementation(async (_t, _l, name, sha) => ({
+      name, sha, content: '# Remote', remoteCommitTime: 2000,
+    }))
+    const res = await app.request('/sync', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: '[]',
+    })
+    expect(res.status).toBe(200)
+    expect(mockPutFile).not.toHaveBeenCalled()
+    const body = await res.json() as Array<{ name: string; content: string }>
+    expect(body[0].name).toBe('remote.md')
+    expect(body[0].content).toBe('# Remote')
+  })
+
+  it('local newer: pushes local and returns local content', async () => {
+    makeUser()
+    const token = await makeToken()
+    mockListRepoFiles.mockImplementation(async () => [{ name: 'note.md', sha: 'sha1' }])
+    mockGetFileWithCommitTime.mockImplementation(async (_t, _l, name, sha) => ({
+      name, sha, content: '# Old', remoteCommitTime: 500,
+    }))
+    const payload = [{ name: 'note.md', content: '# New', updatedAt: 1000 }]
+    const res = await app.request('/sync', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    expect(res.status).toBe(200)
+    expect(mockPutFile).toHaveBeenCalledTimes(1)
+    const body = await res.json() as typeof payload
+    expect(body[0].content).toBe('# New')
+  })
+
+  it('remote newer: returns remote content without pushing', async () => {
+    makeUser()
+    const token = await makeToken()
+    mockListRepoFiles.mockImplementation(async () => [{ name: 'note.md', sha: 'sha1' }])
+    mockGetFileWithCommitTime.mockImplementation(async (_t, _l, name, sha) => ({
+      name, sha, content: '# Remote Newer', remoteCommitTime: 9000,
+    }))
+    const payload = [{ name: 'note.md', content: '# Local Older', updatedAt: 100 }]
+    const res = await app.request('/sync', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    expect(res.status).toBe(200)
+    expect(mockPutFile).not.toHaveBeenCalled()
+    const body = await res.json() as typeof payload
+    expect(body[0].content).toBe('# Remote Newer')
+  })
+
+  it('calls ensureRepo and proceeds when nota-notes does not exist', async () => {
+    makeUser()
+    const token = await makeToken()
+    mockEnsureRepo.mockImplementation(async () => {})
+    mockListRepoFiles.mockImplementation(async () => [])
+    const res = await app.request('/sync', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: '[]',
+    })
+    expect(res.status).toBe(200)
+    expect(mockEnsureRepo).toHaveBeenCalledTimes(1)
   })
 })
