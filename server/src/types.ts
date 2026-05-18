@@ -10,5 +10,5 @@ export interface User {
 
 export type AppVariables = {
   db: Database
-  user: { sub: string; login: string }
+  user?: { sub: string; login: string }
 }
