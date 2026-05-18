@@ -20,13 +20,13 @@
 /* Dark theme */
 html.dark {
   --bg: #0f0f13;
-  --bg-subtle: #0a0a0e;
-  --bg-surface: #1a1a2e;
-  --border: #1e1e2e;
-  --border-subtle: #2a2a3e;
-  --text: #f1f5f9;
+  --bg-subtle: #13131a;
+  --bg-surface: #1e1e2e;
+  --border: #2d2d45;
+  --border-subtle: #232336;
+  --text: #e8eaf0;
   --text-muted: #94a3b8;
-  --text-faint: #64748b;
+  --text-faint: #5a6478;
   --accent: #818cf8;
   --accent-bg: #1e1b4b;
   --code-bg: #0a0a0e;
