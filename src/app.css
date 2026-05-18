@@ -1,0 +1,51 @@
+/* Light theme (default) */
+:root {
+  --bg: #ffffff;
+  --bg-subtle: #f9fafb;
+  --bg-surface: #f3f4f6;
+  --border: #e2e8f0;
+  --border-subtle: #f3f4f6;
+  --text: #111827;
+  --text-muted: #6b7280;
+  --text-faint: #9ca3af;
+  --accent: #7c3aed;
+  --accent-bg: #ede9fe;
+  --code-bg: #f3f4f6;
+  --code-text: #059669;
+  --sidebar-width: 180px;
+  --pane-strip: 24px;
+  --toolbar-height: 40px;
+}
+
+/* Dark theme */
+html.dark {
+  --bg: #0f0f13;
+  --bg-subtle: #0a0a0e;
+  --bg-surface: #1a1a2e;
+  --border: #1e1e2e;
+  --border-subtle: #2a2a3e;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --text-faint: #64748b;
+  --accent: #818cf8;
+  --accent-bg: #1e1b4b;
+  --code-bg: #0a0a0e;
+  --code-text: #34d399;
+}
+
+/* Global box-sizing and reset */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* Body and html baseline */
+html, body {
+  height: 100%;
+  overflow: hidden;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  transition: background 0.15s, color 0.15s;
+}

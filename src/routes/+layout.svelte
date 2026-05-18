@@ -1,11 +1,16 @@
 <script lang="ts">
-	import favicon from '$lib/assets/favicon.svg';
+	import '../app.css';
+	import { theme } from '$lib/state/theme.svelte';
+	import { browser } from '$app/environment';
+	import type { Snippet } from 'svelte';
 
-	let { children } = $props();
+	let { children }: { children: Snippet } = $props();
+
+	$effect(() => {
+		if (browser) {
+			document.documentElement.classList.toggle('dark', theme.dark);
+		}
+	});
 </script>
-
-<svelte:head>
-	<link rel="icon" href={favicon} />
-</svelte:head>
 
 {@render children()}
