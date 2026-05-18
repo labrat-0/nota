@@ -137,6 +137,7 @@
     align-items: center;
     gap: 0.3rem;
     flex: 1;
+    min-width: 0;
     text-align: left;
     padding: 0.3rem 0.5rem;
     border: none;
@@ -166,6 +167,7 @@
 
   .file-delete {
     display: none;
+    flex-shrink: 0;
     padding: 0.2rem 0.4rem;
     margin-right: 0.2rem;
     border: none;

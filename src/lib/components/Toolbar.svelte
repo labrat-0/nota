@@ -14,6 +14,7 @@
   let showTemplates = $state(false);
   let showTableEditor = $state(false);
   let showMoreMenu = $state(false);
+  let showExportMenu = $state(false);
   let showAccountMenu = $state(false);
   let showSettings = $state(false);
   let exportError = $state<string | null>(null);
@@ -69,7 +70,7 @@
     if (!active) return;
 
     exportError = null;
-    showMoreMenu = false;
+    showExportMenu = false;
 
     try {
       if (format === 'md') {
@@ -85,6 +86,7 @@
   function handleWindowClick(e: MouseEvent) {
     if (!(e.target as HTMLElement).closest('.menu-wrapper')) {
       showMoreMenu = false;
+      showExportMenu = false;
       showAccountMenu = false;
     }
   }
@@ -128,7 +130,7 @@
   <div class="toolbar-right">
     {#if auth.user}
       <button
-        class="btn-icon sync-btn"
+        class="btn-secondary sync-btn"
         onclick={handleSync}
         disabled={syncState === 'syncing'}
         title={syncState === 'error'
@@ -142,23 +144,49 @@
         class:sync-success={syncState === 'success'}
         aria-label="Sync to GitHub"
       >
+        <svg class="gh-icon" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
+          <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+        </svg>
         {#if syncState === 'syncing'}
-          ↻
+          Syncing…
         {:else if syncState === 'success'}
-          ✓
+          Synced ✓
         {:else if syncState === 'error'}
-          ●
+          Sync error
         {:else}
-          <svg class="gh-icon" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
-            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
-          </svg>
+          Sync
         {/if}
       </button>
     {/if}
 
     <button class="btn-icon focus-btn" onclick={focus.enter} title="Focus mode (F11)" aria-label="Enter focus mode">
-      ⊙
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
     </button>
+
+    <div class="menu-wrapper">
+      <button
+        class="btn-secondary"
+        onclick={() => { showExportMenu = !showExportMenu; showMoreMenu = false; showAccountMenu = false; }}
+        disabled={!files.activeFile}
+        title="Export current file"
+        aria-haspopup="menu"
+        aria-expanded={showExportMenu}
+      >
+        Export ▾
+      </button>
+      {#if showExportMenu}
+        <div class="menu-dropdown" role="menu">
+          <button onclick={() => handleExport('md')} class="menu-option">.md (Markdown)</button>
+          <button onclick={() => handleExport('html')} class="menu-option">HTML</button>
+          <button onclick={() => handleExport('docx')} class="menu-option">DOCX (Word)</button>
+          <button onclick={() => handleExport('epub')} class="menu-option">EPUB (eBook)</button>
+          <button onclick={() => handleExport('rst')} class="menu-option">RST (reStructuredText)</button>
+        </div>
+      {/if}
+    </div>
 
     <button class="btn-icon" onclick={() => theme.toggle()} aria-label="Toggle dark mode">
       {theme.dark ? '☀️' : '🌙'}
@@ -167,7 +195,7 @@
     <div class="menu-wrapper">
       <button
         class="btn-icon"
-        onclick={() => { showMoreMenu = !showMoreMenu; showAccountMenu = false; }}
+        onclick={() => { showMoreMenu = !showMoreMenu; showExportMenu = false; showAccountMenu = false; }}
         title="More actions"
         aria-label="More actions"
         aria-haspopup="menu"
@@ -186,13 +214,6 @@
             Insert Table
           </button>
           <button onclick={() => fileInput.click()} class="menu-option">Import DOCX</button>
-          <div class="menu-divider"></div>
-          <span class="menu-heading">Export</span>
-          <button onclick={() => handleExport('md')} class="menu-option" disabled={!files.activeFile}>.md (Markdown)</button>
-          <button onclick={() => handleExport('html')} class="menu-option" disabled={!files.activeFile}>HTML</button>
-          <button onclick={() => handleExport('docx')} class="menu-option" disabled={!files.activeFile}>DOCX (Word)</button>
-          <button onclick={() => handleExport('epub')} class="menu-option" disabled={!files.activeFile}>EPUB (eBook)</button>
-          <button onclick={() => handleExport('rst')} class="menu-option" disabled={!files.activeFile}>RST (reStructuredText)</button>
         </div>
       {/if}
     </div>
@@ -209,7 +230,7 @@
       {#if auth.user}
         <button
           class="account-trigger"
-          onclick={() => { showAccountMenu = !showAccountMenu; showMoreMenu = false; }}
+          onclick={() => { showAccountMenu = !showAccountMenu; showMoreMenu = false; showExportMenu = false; }}
           title={auth.user.login}
           aria-label="Account menu"
           aria-haspopup="menu"
@@ -345,23 +366,34 @@
   }
 
   .btn-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     background: var(--bg-surface);
     border: 1px solid var(--border);
     border-radius: 5px;
     cursor: pointer;
+    color: var(--text);
     font-size: 0.9rem;
     line-height: 1;
-    padding: 0.28rem 0.4rem;
-    transition: background 0.12s, border-color 0.12s;
+    padding: 0.32rem 0.45rem;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
   }
 
   .btn-icon:hover {
     background: var(--accent-bg);
     border-color: var(--accent);
+    color: var(--accent);
   }
 
-  .focus-btn {
-    font-size: 1rem;
+  .focus-btn svg {
+    display: block;
+  }
+
+  .sync-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
   }
 
   .auth-error {
