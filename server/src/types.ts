@@ -5,6 +5,8 @@ export interface User {
   github_id: number
   login: string
   avatar_url: string | null
+  github_access_token: string | null
+  github_token_scope: string | null
   created_at: string
 }
 
