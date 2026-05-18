@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { templates, CATEGORIES, type TemplateCategory } from '$lib/templates/index';
+  import { templates, CATEGORIES, type TemplateCategory, type Template } from '$lib/templates/index';
   import { files } from '$lib/state/files.svelte';
+  import { auth } from '$lib/state/auth.svelte';
+  import { generateFromTemplate, AIError } from '$lib/utils/ai';
 
   interface Props {
     onClose: () => void;
@@ -12,42 +14,130 @@
 
   const filtered = $derived(templates.filter(t => t.category === activeCategory));
 
+  // Two-step flow: when a template is picked, show the AI prompt step.
+  let selected = $state<Template | null>(null);
+  let prompt = $state('');
+
+  type AIState = 'idle' | 'loading' | 'error';
+  let aiState = $state<AIState>('idle');
+  let aiError = $state<string | null>(null);
+
+  function pick(tpl: Template) {
+    selected = tpl;
+    prompt = '';
+    aiState = 'idle';
+    aiError = null;
+  }
+
+  function back() {
+    selected = null;
+    prompt = '';
+    aiState = 'idle';
+    aiError = null;
+  }
+
   function apply(content: string, name: string) {
     files.addFile({ name: name + '.md', content, handle: null, dirty: true });
     onClose();
+  }
+
+  async function generate() {
+    if (!selected || !prompt.trim() || aiState === 'loading') return;
+    if (!auth.user) return;
+
+    aiState = 'loading';
+    aiError = null;
+    try {
+      const content = await generateFromTemplate(selected.content, prompt.trim());
+      files.addFile({ name: selected.name + '.md', content, handle: null, dirty: true });
+      onClose();
+    } catch (err) {
+      aiState = 'error';
+      aiError = err instanceof AIError ? err.message : 'AI generation failed';
+    }
   }
 </script>
 
 <div class="overlay" role="dialog" aria-modal="true">
   <div class="modal">
     <div class="modal-header">
-      <span class="modal-title">Templates</span>
+      <span class="modal-title">
+        {#if selected}Use Template{:else}Templates{/if}
+      </span>
       <button class="close-btn" onclick={onClose} aria-label="Close">✕</button>
     </div>
 
-    <div class="tab-bar" role="tablist">
-      {#each CATEGORIES as cat (cat.id)}
-        <button
-          class="tab"
-          class:active={activeCategory === cat.id}
-          role="tab"
-          aria-selected={activeCategory === cat.id}
-          onclick={() => activeCategory = cat.id}
-        >
-          <span class="tab-icon">{cat.icon}</span>
-          <span class="tab-label">{cat.label}</span>
-        </button>
-      {/each}
-    </div>
+    {#if !selected}
+      <div class="tab-bar" role="tablist">
+        {#each CATEGORIES as cat (cat.id)}
+          <button
+            class="tab"
+            class:active={activeCategory === cat.id}
+            role="tab"
+            aria-selected={activeCategory === cat.id}
+            onclick={() => activeCategory = cat.id}
+          >
+            <span class="tab-icon">{cat.icon}</span>
+            <span class="tab-label">{cat.label}</span>
+          </button>
+        {/each}
+      </div>
 
-    <div class="template-grid">
-      {#each filtered as tpl (tpl.id)}
-        <button class="template-card" onclick={() => apply(tpl.content, tpl.name)}>
-          <span class="template-icon">{tpl.icon}</span>
-          <span class="template-name">{tpl.name}</span>
-        </button>
-      {/each}
-    </div>
+      <div class="template-grid">
+        {#each filtered as tpl (tpl.id)}
+          <button class="template-card" onclick={() => pick(tpl)}>
+            <span class="template-icon">{tpl.icon}</span>
+            <span class="template-name">{tpl.name}</span>
+          </button>
+        {/each}
+      </div>
+    {:else}
+      <div class="ai-step">
+        <button class="back-btn" onclick={back}>← Back</button>
+
+        <div class="selected-head">
+          <span class="selected-icon">{selected.icon}</span>
+          <span class="selected-name">{selected.name}</span>
+        </div>
+
+        <textarea
+          class="ai-prompt"
+          bind:value={prompt}
+          rows="3"
+          placeholder="Describe what you want… (e.g. blog post about Rust async)"
+          disabled={aiState === 'loading'}
+        ></textarea>
+
+        {#if !auth.user}
+          <p class="ai-notice">
+            <a href={auth.signInUrl} class="ai-link">Sign in with GitHub</a> to use AI
+          </p>
+        {:else if aiError}
+          <p class="ai-error-msg">{aiError}</p>
+        {/if}
+
+        <div class="ai-actions">
+          <button
+            class="btn-ai"
+            onclick={generate}
+            disabled={!auth.user || !prompt.trim() || aiState === 'loading'}
+          >
+            {#if aiState === 'loading'}
+              <span class="spinner" aria-hidden="true"></span> Generating…
+            {:else}
+              Generate with AI
+            {/if}
+          </button>
+          <button
+            class="btn-blank"
+            onclick={() => apply(selected!.content, selected!.name)}
+            disabled={aiState === 'loading'}
+          >
+            Insert blank
+          </button>
+        </div>
+      </div>
+    {/if}
   </div>
 </div>
 
@@ -175,4 +265,132 @@
   }
 
   .template-card:hover .template-name { color: var(--accent); }
+
+  .ai-step {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    padding: 1rem;
+  }
+
+  .back-btn {
+    align-self: flex-start;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    padding: 0.1rem 0.2rem;
+    border-radius: 4px;
+  }
+
+  .back-btn:hover { color: var(--accent); }
+
+  .selected-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .selected-icon { font-size: 1.4rem; }
+
+  .selected-name {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .ai-prompt {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    font-family: inherit;
+    font-size: 0.78rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-subtle);
+    color: var(--text);
+  }
+
+  .ai-prompt:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .ai-prompt:disabled { opacity: 0.6; }
+
+  .ai-notice {
+    margin: 0;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+
+  .ai-link {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .ai-link:hover { text-decoration: underline; }
+
+  .ai-error-msg {
+    margin: 0;
+    font-size: 0.72rem;
+    color: var(--danger, #e05252);
+  }
+
+  .ai-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .btn-ai, .btn-blank {
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 0.4rem 0.8rem;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .btn-ai {
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .btn-ai:hover:not(:disabled) { opacity: 0.9; }
+
+  .btn-blank {
+    border: 1px solid var(--border);
+    background: var(--bg-surface);
+    color: var(--text);
+  }
+
+  .btn-blank:hover:not(:disabled) {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn-ai:disabled, .btn-blank:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .spinner {
+    width: 11px;
+    height: 11px;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
 </style>

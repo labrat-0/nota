@@ -9,6 +9,7 @@
   import TableEditor from '$lib/components/TableEditor.svelte';
   import SettingsModal from '$lib/components/SettingsModal.svelte';
   import { syncNotes, SyncError } from '$lib/utils/sync';
+  import { getCredits } from '$lib/utils/ai';
 
   let fileInput: HTMLInputElement;
   let showTemplates = $state(false);
@@ -24,6 +25,25 @@
   type SyncState = 'idle' | 'syncing' | 'success' | 'error'
   let syncState = $state<SyncState>('idle')
   let syncError = $state<string | null>(null)
+
+  let credits = $state<{ plan: string; credits: number } | null>(null)
+
+  async function loadCredits() {
+    if (!auth.user) return
+    try {
+      const c = await getCredits()
+      credits = { plan: c.plan, credits: c.credits }
+    } catch {
+      credits = null
+    }
+  }
+
+  function toggleAccountMenu() {
+    showAccountMenu = !showAccountMenu
+    showMoreMenu = false
+    showExportMenu = false
+    if (showAccountMenu) loadCredits()
+  }
 
   async function handleSync() {
     if (syncState === 'syncing') return
@@ -230,7 +250,7 @@
       {#if auth.user}
         <button
           class="account-trigger"
-          onclick={() => { showAccountMenu = !showAccountMenu; showMoreMenu = false; showExportMenu = false; }}
+          onclick={toggleAccountMenu}
           title={auth.user.login}
           aria-label="Account menu"
           aria-haspopup="menu"
@@ -252,6 +272,13 @@
               {/if}
               <span class="account-login">{auth.user.login}</span>
             </div>
+            {#if credits}
+              <div class="menu-divider"></div>
+              <span class="menu-credits">
+                AI credits: {credits.credits}
+                <span class="menu-plan">{credits.plan}</span>
+              </span>
+            {/if}
             <div class="menu-divider"></div>
             <button onclick={() => { showSettings = true; showAccountMenu = false; }} class="menu-option">Settings</button>
             {#if !auth.user.has_repo_scope}
@@ -489,6 +516,26 @@
     color: var(--text-muted);
     padding: 0.35rem 0.7rem;
     line-height: 1.4;
+  }
+
+  .menu-credits {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    color: var(--text);
+    padding: 0.35rem 0.7rem;
+  }
+
+  .menu-plan {
+    font-size: 0.6rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    background: var(--accent-bg);
+    padding: 0.05rem 0.3rem;
+    border-radius: 3px;
   }
 
   .account-header {
