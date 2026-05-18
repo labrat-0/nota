@@ -7,13 +7,18 @@
   import { exportToFormat, type ExportFormat, ExportError } from '$lib/utils/export';
   import TemplateModal from '$lib/components/TemplateModal.svelte';
   import TableEditor from '$lib/components/TableEditor.svelte';
+  import SettingsModal from '$lib/components/SettingsModal.svelte';
   import { syncNotes, SyncError } from '$lib/utils/sync';
 
   let fileInput: HTMLInputElement;
   let showTemplates = $state(false);
   let showTableEditor = $state(false);
-  let showExportMenu = $state(false);
+  let showMoreMenu = $state(false);
+  let showAccountMenu = $state(false);
+  let showSettings = $state(false);
   let exportError = $state<string | null>(null);
+  let importToast = $state<string | null>(null);
+  let importToastTimer: ReturnType<typeof setTimeout> | undefined;
 
   type SyncState = 'idle' | 'syncing' | 'success' | 'error'
   let syncState = $state<SyncState>('idle')
@@ -64,7 +69,7 @@
     if (!active) return;
 
     exportError = null;
-    showExportMenu = false;
+    showMoreMenu = false;
 
     try {
       if (format === 'md') {
@@ -80,9 +85,14 @@
   async function handleDocxImport(e: Event) {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
+    showMoreMenu = false;
     const md = await convertDocxToMarkdown(file);
-    files.addFile({ name: file.name.replace(/\.docx$/i, '.md'), content: md, handle: null, dirty: true });
+    const newName = file.name.replace(/\.docx$/i, '.md');
+    files.addFile({ name: newName, content: md, handle: null, dirty: true });
     fileInput.value = '';
+    importToast = `Imported as ${newName} — original file kept`;
+    clearTimeout(importToastTimer);
+    importToastTimer = setTimeout(() => { importToast = null; }, 4000);
   }
 </script>
 
@@ -107,83 +117,143 @@
   </div>
 
   <div class="toolbar-right">
-    <div class="desktop-only">
-      <button class="btn-secondary" onclick={() => showTemplates = true}>
-        Templates
-      </button>
-      <button class="btn-secondary" onclick={() => showTableEditor = true} disabled={!files.activeFile}>
-        Insert Table
-      </button>
-      <div class="export-menu-wrapper">
-        <button
-          class="btn-secondary"
-          onclick={() => showExportMenu = !showExportMenu}
-          disabled={!files.activeFile}
-          title="Export file to various formats"
-        >
-          Export ▾
-        </button>
-        {#if showExportMenu}
-          <div class="export-dropdown">
-            <button onclick={() => handleExport('md')} class="export-option">.md (Markdown)</button>
-            <button onclick={() => handleExport('html')} class="export-option">HTML</button>
-            <button onclick={() => handleExport('docx')} class="export-option">DOCX (Word)</button>
-            <button onclick={() => handleExport('epub')} class="export-option">EPUB (eBook)</button>
-            <button onclick={() => handleExport('rst')} class="export-option">RST (reStructuredText)</button>
-          </div>
-        {/if}
-      </div>
-      {#if exportError}
-        <span class="export-error">{exportError}</span>
-      {/if}
-      <button class="btn-secondary" onclick={() => fileInput.click()}>
-        Import DOCX
-      </button>
-      <input
-        bind:this={fileInput}
-        type="file"
-        accept=".docx"
-        style="display:none"
-        onchange={handleDocxImport}
-      />
-      {#if auth.error}
-        <span class="auth-error">{auth.error}</span>
-      {/if}
-      {#if auth.user}
-        <span class="auth-login">{auth.user.login}</span>
-        {#if !auth.user.has_repo_scope}
-          <span class="sync-notice">Repo access needed — <a href={auth.signInUrl} class="sync-reconnect">Reconnect</a></span>
+    {#if auth.user}
+      <button
+        class="btn-icon sync-btn"
+        onclick={handleSync}
+        disabled={syncState === 'syncing'}
+        title={syncState === 'error'
+          ? (syncError ?? 'Sync failed')
+          : syncState === 'syncing'
+            ? 'Syncing…'
+            : syncState === 'success'
+              ? 'Synced'
+              : 'Sync to GitHub'}
+        class:sync-error={syncState === 'error'}
+        class:sync-success={syncState === 'success'}
+        aria-label="Sync to GitHub"
+      >
+        {#if syncState === 'syncing'}
+          ↻
+        {:else if syncState === 'success'}
+          ✓
+        {:else if syncState === 'error'}
+          ●
         {:else}
-          <button
-            class="btn-secondary sync-btn"
-            onclick={handleSync}
-            disabled={syncState === 'syncing'}
-            title={syncState === 'error' ? (syncError ?? 'Sync failed') : 'Sync to GitHub'}
-          >
-            {#if syncState === 'syncing'}
-              ↻
-            {:else if syncState === 'success'}
-              Synced ✓
-            {:else if syncState === 'error'}
-              ● Sync error
-            {:else}
-              ↑↓ Sync
-            {/if}
-          </button>
+          ↕
         {/if}
-        <button class="btn-secondary" onclick={() => auth.logout()}>Sign out</button>
-      {:else}
-        <a class="btn-secondary" href={auth.signInUrl}>Sign in with GitHub</a>
-      {/if}
-    </div>
+      </button>
+    {/if}
+
     <button class="btn-icon focus-btn" onclick={focus.enter} title="Focus mode (F11)" aria-label="Enter focus mode">
       ⊙
     </button>
+
     <button class="btn-icon" onclick={() => theme.toggle()} aria-label="Toggle dark mode">
       {theme.dark ? '☀️' : '🌙'}
     </button>
+
+    <div class="menu-wrapper">
+      <button
+        class="btn-icon"
+        onclick={() => { showMoreMenu = !showMoreMenu; showAccountMenu = false; }}
+        title="More actions"
+        aria-label="More actions"
+        aria-haspopup="menu"
+        aria-expanded={showMoreMenu}
+      >
+        ⋯
+      </button>
+      {#if showMoreMenu}
+        <div class="menu-dropdown" role="menu">
+          <button onclick={() => { showTemplates = true; showMoreMenu = false; }} class="menu-option">Templates</button>
+          <button
+            onclick={() => { showTableEditor = true; showMoreMenu = false; }}
+            class="menu-option"
+            disabled={!files.activeFile}
+          >
+            Insert Table
+          </button>
+          <button onclick={() => fileInput.click()} class="menu-option">Import DOCX</button>
+          <div class="menu-divider"></div>
+          <span class="menu-heading">Export</span>
+          <button onclick={() => handleExport('md')} class="menu-option" disabled={!files.activeFile}>.md (Markdown)</button>
+          <button onclick={() => handleExport('html')} class="menu-option" disabled={!files.activeFile}>HTML</button>
+          <button onclick={() => handleExport('docx')} class="menu-option" disabled={!files.activeFile}>DOCX (Word)</button>
+          <button onclick={() => handleExport('epub')} class="menu-option" disabled={!files.activeFile}>EPUB (eBook)</button>
+          <button onclick={() => handleExport('rst')} class="menu-option" disabled={!files.activeFile}>RST (reStructuredText)</button>
+        </div>
+      {/if}
+    </div>
+
+    <input
+      bind:this={fileInput}
+      type="file"
+      accept=".docx"
+      style="display:none"
+      onchange={handleDocxImport}
+    />
+
+    <div class="menu-wrapper">
+      {#if auth.user}
+        <button
+          class="account-trigger"
+          onclick={() => { showAccountMenu = !showAccountMenu; showMoreMenu = false; }}
+          title={auth.user.login}
+          aria-label="Account menu"
+          aria-haspopup="menu"
+          aria-expanded={showAccountMenu}
+        >
+          {#if auth.user.avatar_url}
+            <img class="avatar" src={auth.user.avatar_url} alt={auth.user.login} />
+          {:else}
+            <span class="avatar avatar-fallback">{auth.user.login.charAt(0).toUpperCase()}</span>
+          {/if}
+        </button>
+        {#if showAccountMenu}
+          <div class="menu-dropdown account-dropdown" role="menu">
+            <div class="account-header">
+              {#if auth.user.avatar_url}
+                <img class="avatar" src={auth.user.avatar_url} alt={auth.user.login} />
+              {:else}
+                <span class="avatar avatar-fallback">{auth.user.login.charAt(0).toUpperCase()}</span>
+              {/if}
+              <span class="account-login">{auth.user.login}</span>
+            </div>
+            <div class="menu-divider"></div>
+            <button onclick={() => { showSettings = true; showAccountMenu = false; }} class="menu-option">Settings</button>
+            {#if !auth.user.has_repo_scope}
+              <div class="menu-divider"></div>
+              <span class="menu-notice">Repo access needed — <a href={auth.signInUrl} class="sync-reconnect">Reconnect</a></span>
+            {/if}
+            <div class="menu-divider"></div>
+            <button onclick={() => { auth.logout(); showAccountMenu = false; }} class="menu-option">Sign Out</button>
+          </div>
+        {/if}
+      {:else}
+        <a class="btn-secondary" href={auth.signInUrl}>Sign in</a>
+      {/if}
+    </div>
+
+    {#if auth.error}
+      <span class="auth-error">{auth.error}</span>
+    {/if}
+    {#if exportError}
+      <span class="export-error">{exportError}</span>
+    {/if}
   </div>
 </header>
+
+{#if importToast}
+  <div class="import-toast" role="status">
+    <span>{importToast}</span>
+    <button class="toast-dismiss" onclick={() => importToast = null} aria-label="Dismiss">✕</button>
+  </div>
+{/if}
+
+{#if showSettings}
+  <SettingsModal onClose={() => showSettings = false} />
+{/if}
 
 {#if showTemplates}
   <TemplateModal onClose={() => showTemplates = false} />
@@ -283,23 +353,19 @@
     font-size: 1rem;
   }
 
-  .auth-login {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-  }
-
   .auth-error {
     font-size: 0.75rem;
     color: var(--danger, #e05252);
   }
 
-  .sync-btn {
-    min-width: 72px;
+  .sync-btn.sync-success {
+    color: var(--accent);
+    border-color: var(--accent);
   }
 
-  .sync-notice {
-    font-size: 0.75rem;
-    color: var(--text-muted);
+  .sync-btn.sync-error {
+    color: var(--danger, #e05252);
+    border-color: var(--danger, #e05252);
   }
 
   .sync-reconnect {
@@ -311,28 +377,33 @@
     text-decoration: underline;
   }
 
-  .export-menu-wrapper {
+  .menu-wrapper {
     position: relative;
+    display: flex;
+    align-items: center;
   }
 
-  .export-dropdown {
+  .menu-dropdown {
     position: absolute;
     top: 100%;
     right: 0;
     background: var(--bg-surface);
     border: 1px solid var(--border);
     border-radius: 5px;
-    min-width: 140px;
-    z-index: 10;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    min-width: 180px;
+    z-index: 20;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
     margin-top: 4px;
+    padding: 0.25rem 0;
+    display: flex;
+    flex-direction: column;
   }
 
-  .export-option {
+  .menu-option {
     display: block;
     width: 100%;
     text-align: left;
-    padding: 0.5rem 0.7rem;
+    padding: 0.45rem 0.7rem;
     border: none;
     background: none;
     color: var(--text);
@@ -341,33 +412,127 @@
     transition: background 0.12s;
   }
 
-  .export-option:hover {
+  .menu-option:hover:not(:disabled) {
     background: var(--accent-bg);
     color: var(--accent);
   }
 
-  .export-option:first-child {
-    border-radius: 5px 5px 0 0;
+  .menu-option:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
   }
 
-  .export-option:last-child {
-    border-radius: 0 0 5px 5px;
+  .menu-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 0.25rem 0;
+  }
+
+  .menu-heading {
+    font-size: 0.62rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    padding: 0.3rem 0.7rem 0.15rem;
+  }
+
+  .menu-notice {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    padding: 0.35rem 0.7rem;
+    line-height: 1.4;
+  }
+
+  .account-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.7rem;
+  }
+
+  .account-login {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .account-trigger {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    border-radius: 50%;
+  }
+
+  .avatar {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    object-fit: cover;
+    display: block;
+  }
+
+  .avatar-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .account-trigger:hover .avatar {
+    border-color: var(--accent);
   }
 
   .export-error {
     font-size: 0.75rem;
     color: var(--danger, #e05252);
-    margin-left: 0.5rem;
+    margin-left: 0.25rem;
+  }
+
+  .import-toast {
+    position: fixed;
+    bottom: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.5rem 0.8rem;
+    font-size: 0.75rem;
+    color: var(--text);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    z-index: 120;
+  }
+
+  .toast-dismiss {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    line-height: 1;
+    padding: 0.1rem 0.25rem;
+  }
+
+  .toast-dismiss:hover {
+    color: var(--text);
   }
 
   .logo-text-mobile {
     display: none;
-  }
-
-  .desktop-only {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
   }
 
   /* Mobile responsive breakpoint */
@@ -392,8 +557,8 @@
       display: none;
     }
 
-    .desktop-only {
-      display: none;
+    .toolbar-right {
+      gap: 0.35rem;
     }
 
     .btn-secondary {
@@ -408,6 +573,11 @@
 
     .focus-btn {
       font-size: 0.85rem;
+    }
+
+    .avatar {
+      width: 22px;
+      height: 22px;
     }
   }
 </style>
