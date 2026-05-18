@@ -2,10 +2,12 @@
   import { marked } from 'marked';
   import { files } from '$lib/state/files.svelte';
 
+  marked.use({ async: false });
+
   let html = $derived(
     files.activeFile?.content
       ? (marked.parse(files.activeFile.content) as string)
-      : '<p style="color:var(--text-faint);font-size:0.85rem;">Nothing to preview yet.</p>'
+      : '<p class="preview-placeholder">Nothing to preview yet.</p>'
   );
 
   let wordCount = $derived(
@@ -47,6 +49,11 @@
     font-size: 0.65rem;
     color: var(--text-faint);
     flex-shrink: 0;
+  }
+
+  .prose :global(.preview-placeholder) {
+    color: var(--text-faint);
+    font-size: 0.85rem;
   }
 
   /* Prose styles */
