@@ -1,0 +1,58 @@
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000'
+const TOKEN_KEY = 'nota-jwt'
+
+interface AuthUser {
+  id: number
+  github_id: number
+  login: string
+  avatar_url: string | null
+}
+
+const _auth = $state<{ user: AuthUser | null; loading: boolean }>({
+  user: null,
+  loading: false,
+})
+
+export const auth = {
+  get user() { return _auth.user },
+  get loading() { return _auth.loading },
+  get signInUrl() { return `${API_BASE}/auth/github` },
+
+  setToken(token: string) {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(TOKEN_KEY, token)
+    }
+  },
+
+  getToken(): string | null {
+    if (typeof localStorage === 'undefined') return null
+    return localStorage.getItem(TOKEN_KEY)
+  },
+
+  logout() {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(TOKEN_KEY)
+    }
+    _auth.user = null
+  },
+
+  async init() {
+    const token = this.getToken()
+    if (!token) return
+    _auth.loading = true
+    try {
+      const res = await fetch(`${API_BASE}/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (res.ok) {
+        _auth.user = await res.json() as AuthUser
+      } else if (res.status === 401) {
+        this.logout()
+      }
+    } catch {
+      // Server unreachable — keep token, user stays null
+    } finally {
+      _auth.loading = false
+    }
+  },
+}
