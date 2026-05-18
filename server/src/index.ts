@@ -9,7 +9,7 @@ export function createApp(db: Database): Hono<{ Variables: AppVariables }> {
   const app = new Hono<{ Variables: AppVariables }>()
 
   app.use('*', cors({
-    origin: ['https://nota.ratlabs.tech', 'http://localhost:5173'],
+    origin: ['https://nota.ratlabs.tech', FRONTEND_URL],
     allowHeaders: ['Authorization', 'Content-Type'],
     credentials: true,
   }))
