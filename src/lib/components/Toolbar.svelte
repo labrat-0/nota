@@ -2,8 +2,10 @@
   import { theme } from '$lib/state/theme.svelte';
   import { files } from '$lib/state/files.svelte';
   import { convertDocxToMarkdown } from '$lib/utils/docx';
+  import TemplateModal from '$lib/components/TemplateModal.svelte';
 
   let fileInput: HTMLInputElement;
+  let showTemplates = $state(false);
 
   function exportMd() {
     const active = files.activeFile;
@@ -37,6 +39,9 @@
   </div>
 
   <div class="toolbar-right">
+    <button class="btn-secondary" onclick={() => showTemplates = true}>
+      Templates
+    </button>
     <button class="btn-secondary" onclick={exportMd} disabled={!files.activeFile}>
       Export .md
     </button>
@@ -55,6 +60,10 @@
     </button>
   </div>
 </header>
+
+{#if showTemplates}
+  <TemplateModal onClose={() => showTemplates = false} />
+{/if}
 
 <style>
   .toolbar {
