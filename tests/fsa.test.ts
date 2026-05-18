@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 describe('fsa', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it('isFsaSupported returns false when API absent', async () => {
     const { isFsaSupported } = await import('$lib/utils/fsa');
@@ -13,7 +16,6 @@ describe('fsa', () => {
     vi.stubGlobal('showOpenFilePicker', vi.fn());
     const { isFsaSupported } = await import('$lib/utils/fsa');
     expect(isFsaSupported()).toBe(true);
-    vi.unstubAllGlobals();
   });
 
   it('readFile reads text from a FileSystemFileHandle', async () => {
