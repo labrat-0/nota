@@ -1,0 +1,80 @@
+import { Hono } from 'hono'
+import { getCookie, setCookie } from 'hono/cookie'
+import type { AppVariables } from '../types'
+import { upsertUser } from '../db/schema'
+import { signToken } from '../lib/jwt'
+
+interface AuthConfig {
+  GITHUB_CLIENT_ID: string
+  GITHUB_CLIENT_SECRET: string
+  FRONTEND_URL: string
+  API_URL: string
+}
+
+export function authRoutes(config: AuthConfig): Hono<{ Variables: AppVariables }> {
+  const { GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, FRONTEND_URL, API_URL } = config
+  const app = new Hono<{ Variables: AppVariables }>()
+
+  app.get('/github', (c) => {
+    const state = crypto.randomUUID()
+    setCookie(c, 'oauth_state', state, {
+      httpOnly: true,
+      sameSite: 'Lax',
+      maxAge: 600,
+      path: '/',
+    })
+    const params = new URLSearchParams({
+      client_id: GITHUB_CLIENT_ID,
+      redirect_uri: `${API_URL}/auth/callback`,
+      scope: 'read:user',
+      state,
+    })
+    return c.redirect(`https://github.com/login/oauth/authorize?${params}`)
+  })
+
+  app.get('/callback', async (c) => {
+    const code = c.req.query('code')
+    const state = c.req.query('state')
+    const cookieState = getCookie(c, 'oauth_state')
+
+    if (!code || !state || !cookieState || state !== cookieState) {
+      return c.redirect(`${FRONTEND_URL}?error=auth_failed`)
+    }
+
+    try {
+      const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: GITHUB_CLIENT_ID, client_secret: GITHUB_CLIENT_SECRET, code }),
+      })
+      const tokenData = await tokenRes.json() as { access_token?: string; error?: string }
+      if (!tokenData.access_token || tokenData.error) {
+        throw new Error('GitHub token exchange failed')
+      }
+
+      const userRes = await fetch('https://api.github.com/user', {
+        headers: {
+          Authorization: `Bearer ${tokenData.access_token}`,
+          Accept: 'application/vnd.github+json',
+        },
+      })
+      if (!userRes.ok) throw new Error('GitHub user fetch failed')
+      const ghUser = await userRes.json() as { id: number; login: string; avatar_url: string }
+
+      const db = c.get('db')
+      const user = upsertUser(db, {
+        github_id: ghUser.id,
+        login: ghUser.login,
+        avatar_url: ghUser.avatar_url ?? null,
+      })
+      const token = await signToken({ sub: String(user.github_id), login: user.login })
+
+      return c.redirect(`${FRONTEND_URL}?token=${token}`)
+    } catch (err) {
+      console.error('OAuth callback error:', err)
+      return c.redirect(`${FRONTEND_URL}?error=auth_failed`)
+    }
+  })
+
+  return app
+}
