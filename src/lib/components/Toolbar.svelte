@@ -2,6 +2,7 @@
   import { theme } from '$lib/state/theme.svelte';
   import { files } from '$lib/state/files.svelte';
   import { focus } from '$lib/state/focus.svelte';
+  import { auth } from '$lib/state/auth.svelte';
   import { convertDocxToMarkdown } from '$lib/utils/docx';
   import TemplateModal from '$lib/components/TemplateModal.svelte';
   import TableEditor from '$lib/components/TableEditor.svelte';
@@ -61,6 +62,12 @@
       style="display:none"
       onchange={handleDocxImport}
     />
+    {#if auth.user}
+      <span class="auth-login">{auth.user.login}</span>
+      <button class="btn-secondary" onclick={auth.logout}>Sign out</button>
+    {:else}
+      <a class="btn-secondary" href={auth.signInUrl}>Sign in with GitHub</a>
+    {/if}
     <button class="btn-icon focus-btn" onclick={focus.enter} title="Focus mode (F11)" aria-label="Enter focus mode">
       ⊙
     </button>
@@ -157,5 +164,10 @@
 
   .focus-btn {
     font-size: 1rem;
+  }
+
+  .auth-login {
+    font-size: 0.75rem;
+    color: var(--text-muted);
   }
 </style>

@@ -10,6 +10,21 @@
   import { focus } from '$lib/state/focus.svelte';
   import { files } from '$lib/state/files.svelte';
   import { saveFile, saveFileAs } from '$lib/utils/fsa';
+  import { auth } from '$lib/state/auth.svelte';
+  import { onMount } from 'svelte';
+
+  onMount(() => {
+    const params = new URLSearchParams(window.location.search)
+    const token = params.get('token')
+    if (token) {
+      auth.setToken(token)
+      const url = new URL(window.location.href)
+      url.searchParams.delete('token')
+      url.searchParams.delete('error')
+      history.replaceState({}, '', url)
+    }
+    auth.init()
+  })
 
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape' && focus.active) {
