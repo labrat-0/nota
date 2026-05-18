@@ -93,6 +93,40 @@ describe('GET /me', () => {
     expect(res.status).toBe(401)
   })
 
+  it('returns has_repo_scope true when scope includes repo', async () => {
+    upsertUser(db, {
+      github_id: 43,
+      login: 'bob',
+      avatar_url: null,
+      github_access_token: 'ghs_token',
+      github_token_scope: 'read:user,repo',
+    })
+    const token = await signToken({ sub: '43', login: 'bob' })
+    const res = await app.request('/me', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    expect(res.status).toBe(200)
+    const body = await res.json() as { has_repo_scope: boolean }
+    expect(body.has_repo_scope).toBe(true)
+  })
+
+  it('returns has_repo_scope false when scope is read:user only', async () => {
+    upsertUser(db, {
+      github_id: 44,
+      login: 'carol',
+      avatar_url: null,
+      github_access_token: 'ghs_token',
+      github_token_scope: 'read:user',
+    })
+    const token = await signToken({ sub: '44', login: 'carol' })
+    const res = await app.request('/me', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    expect(res.status).toBe(200)
+    const body = await res.json() as { has_repo_scope: boolean }
+    expect(body.has_repo_scope).toBe(false)
+  })
+
   it('returns 200 with user data for valid JWT', async () => {
     upsertUser(db, { github_id: 42, login: 'alice', avatar_url: 'https://example.com/a.png', github_access_token: 'ghs_test_token', github_token_scope: 'read:user,repo' })
     const token = await signToken({ sub: '42', login: 'alice' })
