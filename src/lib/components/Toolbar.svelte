@@ -5,6 +5,18 @@
 
   let fileInput: HTMLInputElement;
 
+  function exportMd() {
+    const active = files.activeFile;
+    if (!active) return;
+    const blob = new Blob([active.content], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = active.name;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function handleDocxImport(e: Event) {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
@@ -25,6 +37,9 @@
   </div>
 
   <div class="toolbar-right">
+    <button class="btn-secondary" onclick={exportMd} disabled={!files.activeFile}>
+      Export .md
+    </button>
     <button class="btn-secondary" onclick={() => fileInput.click()}>
       Import DOCX
     </button>
