@@ -1,6 +1,7 @@
 <script lang="ts">
   import { theme } from '$lib/state/theme.svelte';
   import { files } from '$lib/state/files.svelte';
+  import { focus } from '$lib/state/focus.svelte';
   import { convertDocxToMarkdown } from '$lib/utils/docx';
   import TemplateModal from '$lib/components/TemplateModal.svelte';
   import TableEditor from '$lib/components/TableEditor.svelte';
@@ -60,6 +61,9 @@
       style="display:none"
       onchange={handleDocxImport}
     />
+    <button class="btn-icon focus-btn" onclick={focus.enter} title="Focus mode (F11)" aria-label="Enter focus mode">
+      ⊙
+    </button>
     <button class="btn-icon" onclick={() => theme.toggle()} aria-label="Toggle dark mode">
       {theme.dark ? '☀️' : '🌙'}
     </button>
@@ -136,5 +140,9 @@
 
   .btn-icon:hover {
     opacity: 0.7;
+  }
+
+  .focus-btn {
+    font-size: 1rem;
   }
 </style>
