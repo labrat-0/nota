@@ -62,9 +62,12 @@
       style="display:none"
       onchange={handleDocxImport}
     />
+    {#if auth.error}
+      <span class="auth-error">{auth.error}</span>
+    {/if}
     {#if auth.user}
       <span class="auth-login">{auth.user.login}</span>
-      <button class="btn-secondary" onclick={auth.logout}>Sign out</button>
+      <button class="btn-secondary" onclick={() => auth.logout()}>Sign out</button>
     {:else}
       <a class="btn-secondary" href={auth.signInUrl}>Sign in with GitHub</a>
     {/if}
@@ -169,5 +172,10 @@
   .auth-login {
     font-size: 0.75rem;
     color: var(--text-muted);
+  }
+
+  .auth-error {
+    font-size: 0.75rem;
+    color: var(--danger, #e05252);
   }
 </style>
