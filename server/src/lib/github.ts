@@ -99,3 +99,30 @@ export async function putFile(
     throw new Error(`Failed to put ${filename}: ${err.message ?? res.status}`)
   }
 }
+
+export async function deleteFile(token: string, login: string, filename: string): Promise<void> {
+  const url = `${GH_API}/repos/${login}/nota-notes/contents/${filename}`
+
+  // First, get the current file to get its SHA
+  const getRes = await fetch(url, {
+    headers: ghHeaders(token),
+  })
+
+  if (!getRes.ok) {
+    if (getRes.status === 404) throw new Error('File not found on GitHub')
+    throw new Error(`GitHub API error: ${getRes.status}`)
+  }
+
+  const { sha } = await getRes.json() as { sha: string }
+
+  // Now delete it
+  const deleteRes = await fetch(url, {
+    method: 'DELETE',
+    headers: { ...ghHeaders(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: `Delete ${filename}`, sha }),
+  })
+
+  if (!deleteRes.ok) {
+    throw new Error(`GitHub delete failed: ${deleteRes.status}`)
+  }
+}

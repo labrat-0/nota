@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import type { AppVariables } from '../types'
 import { jwtMiddleware } from '../middleware/jwt'
 import { getUserByGithubId } from '../db/schema'
-import { ensureRepo, listRepoFiles, getFileWithCommitTime, putFile } from '../lib/github'
+import { ensureRepo, listRepoFiles, getFileWithCommitTime, putFile, deleteFile } from '../lib/github'
 
 interface NotePayload {
   name: string
@@ -78,6 +78,37 @@ export function syncRoutes(): Hono<{ Variables: AppVariables }> {
         return c.json({ error: 'rate_limited' }, 429)
       }
       return c.json({ error: 'github_error', message: err instanceof Error ? err.message : 'unknown' }, 502)
+    }
+  })
+
+  app.delete('/:filename', jwtMiddleware, async (c) => {
+    const { sub } = c.get('user')!
+    const db = c.get('db')!
+    const filename = c.req.param('filename')
+
+    const user = getUserByGithubId(db, Number(sub))
+    if (!user) return c.json({ error: 'unauthorized' }, 401)
+
+    const scope = user.github_token_scope ?? ''
+    if (!scope.includes('repo')) {
+      return c.json({ error: 'repo_scope_required' }, 403)
+    }
+
+    if (!filename || filename.includes('..') || filename.includes('/')) {
+      return c.json({ error: 'invalid_filename' }, 400)
+    }
+
+    try {
+      const token = user.github_access_token!
+      const login = user.login
+      await deleteFile(token, login, filename)
+      return c.json({}, 204)
+    } catch (err) {
+      console.error('Delete error:', err)
+      return c.json(
+        { error: 'delete_failed', message: err instanceof Error ? err.message : 'unknown' },
+        400
+      )
     }
   })
 
