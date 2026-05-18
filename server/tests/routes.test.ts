@@ -94,7 +94,7 @@ describe('GET /me', () => {
   })
 
   it('returns 200 with user data for valid JWT', async () => {
-    upsertUser(db, { github_id: 42, login: 'alice', avatar_url: 'https://example.com/a.png' })
+    upsertUser(db, { github_id: 42, login: 'alice', avatar_url: 'https://example.com/a.png', github_access_token: 'ghs_test_token', github_token_scope: 'read:user,repo' })
     const token = await signToken({ sub: '42', login: 'alice' })
     const res = await app.request('/me', {
       headers: { Authorization: `Bearer ${token}` },

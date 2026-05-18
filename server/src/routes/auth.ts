@@ -51,7 +51,7 @@ export function authRoutes(config: AuthConfig): Hono<{ Variables: AppVariables }
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ client_id: GITHUB_CLIENT_ID, client_secret: GITHUB_CLIENT_SECRET, code }),
       })
-      const tokenData = await tokenRes.json() as { access_token?: string; error?: string }
+      const tokenData = await tokenRes.json() as { access_token?: string; scope?: string; error?: string }
       if (!tokenData.access_token || tokenData.error) {
         throw new Error('GitHub token exchange failed')
       }
@@ -70,6 +70,8 @@ export function authRoutes(config: AuthConfig): Hono<{ Variables: AppVariables }
         github_id: ghUser.id,
         login: ghUser.login,
         avatar_url: ghUser.avatar_url ?? null,
+        github_access_token: tokenData.access_token,
+        github_token_scope: tokenData.scope ?? '',
       })
       const token = await signToken({ sub: String(user.github_id), login: user.login })
 
