@@ -96,6 +96,9 @@
       </svg>
       nota
     </span>
+    <span class="logo-text-mobile">
+      {files.activeFile?.name || 'Nota'}
+    </span>
     {#if files.activeFile}
       <span class="filename" class:dirty={files.activeFile.dirty}>
         {files.activeFile.name}{files.activeFile.dirty ? ' •' : ''}
@@ -104,73 +107,75 @@
   </div>
 
   <div class="toolbar-right">
-    <button class="btn-secondary" onclick={() => showTemplates = true}>
-      Templates
-    </button>
-    <button class="btn-secondary" onclick={() => showTableEditor = true} disabled={!files.activeFile}>
-      Insert Table
-    </button>
-    <div class="export-menu-wrapper">
-      <button
-        class="btn-secondary"
-        onclick={() => showExportMenu = !showExportMenu}
-        disabled={!files.activeFile}
-        title="Export file to various formats"
-      >
-        Export ▾
+    <div class="desktop-only">
+      <button class="btn-secondary" onclick={() => showTemplates = true}>
+        Templates
       </button>
-      {#if showExportMenu}
-        <div class="export-dropdown">
-          <button onclick={() => handleExport('md')} class="export-option">.md (Markdown)</button>
-          <button onclick={() => handleExport('html')} class="export-option">HTML</button>
-          <button onclick={() => handleExport('docx')} class="export-option">DOCX (Word)</button>
-          <button onclick={() => handleExport('epub')} class="export-option">EPUB (eBook)</button>
-          <button onclick={() => handleExport('rst')} class="export-option">RST (reStructuredText)</button>
-        </div>
+      <button class="btn-secondary" onclick={() => showTableEditor = true} disabled={!files.activeFile}>
+        Insert Table
+      </button>
+      <div class="export-menu-wrapper">
+        <button
+          class="btn-secondary"
+          onclick={() => showExportMenu = !showExportMenu}
+          disabled={!files.activeFile}
+          title="Export file to various formats"
+        >
+          Export ▾
+        </button>
+        {#if showExportMenu}
+          <div class="export-dropdown">
+            <button onclick={() => handleExport('md')} class="export-option">.md (Markdown)</button>
+            <button onclick={() => handleExport('html')} class="export-option">HTML</button>
+            <button onclick={() => handleExport('docx')} class="export-option">DOCX (Word)</button>
+            <button onclick={() => handleExport('epub')} class="export-option">EPUB (eBook)</button>
+            <button onclick={() => handleExport('rst')} class="export-option">RST (reStructuredText)</button>
+          </div>
+        {/if}
+      </div>
+      {#if exportError}
+        <span class="export-error">{exportError}</span>
+      {/if}
+      <button class="btn-secondary" onclick={() => fileInput.click()}>
+        Import DOCX
+      </button>
+      <input
+        bind:this={fileInput}
+        type="file"
+        accept=".docx"
+        style="display:none"
+        onchange={handleDocxImport}
+      />
+      {#if auth.error}
+        <span class="auth-error">{auth.error}</span>
+      {/if}
+      {#if auth.user}
+        <span class="auth-login">{auth.user.login}</span>
+        {#if !auth.user.has_repo_scope}
+          <span class="sync-notice">Repo access needed — <a href={auth.signInUrl} class="sync-reconnect">Reconnect</a></span>
+        {:else}
+          <button
+            class="btn-secondary sync-btn"
+            onclick={handleSync}
+            disabled={syncState === 'syncing'}
+            title={syncState === 'error' ? (syncError ?? 'Sync failed') : 'Sync to GitHub'}
+          >
+            {#if syncState === 'syncing'}
+              ↻
+            {:else if syncState === 'success'}
+              Synced ✓
+            {:else if syncState === 'error'}
+              ● Sync error
+            {:else}
+              ↑↓ Sync
+            {/if}
+          </button>
+        {/if}
+        <button class="btn-secondary" onclick={() => auth.logout()}>Sign out</button>
+      {:else}
+        <a class="btn-secondary" href={auth.signInUrl}>Sign in with GitHub</a>
       {/if}
     </div>
-    {#if exportError}
-      <span class="export-error">{exportError}</span>
-    {/if}
-    <button class="btn-secondary" onclick={() => fileInput.click()}>
-      Import DOCX
-    </button>
-    <input
-      bind:this={fileInput}
-      type="file"
-      accept=".docx"
-      style="display:none"
-      onchange={handleDocxImport}
-    />
-    {#if auth.error}
-      <span class="auth-error">{auth.error}</span>
-    {/if}
-    {#if auth.user}
-      <span class="auth-login">{auth.user.login}</span>
-      {#if !auth.user.has_repo_scope}
-        <span class="sync-notice">Repo access needed — <a href={auth.signInUrl} class="sync-reconnect">Reconnect</a></span>
-      {:else}
-        <button
-          class="btn-secondary sync-btn"
-          onclick={handleSync}
-          disabled={syncState === 'syncing'}
-          title={syncState === 'error' ? (syncError ?? 'Sync failed') : 'Sync to GitHub'}
-        >
-          {#if syncState === 'syncing'}
-            ↻
-          {:else if syncState === 'success'}
-            Synced ✓
-          {:else if syncState === 'error'}
-            ● Sync error
-          {:else}
-            ↑↓ Sync
-          {/if}
-        </button>
-      {/if}
-      <button class="btn-secondary" onclick={() => auth.logout()}>Sign out</button>
-    {:else}
-      <a class="btn-secondary" href={auth.signInUrl}>Sign in with GitHub</a>
-    {/if}
     <button class="btn-icon focus-btn" onclick={focus.enter} title="Focus mode (F11)" aria-label="Enter focus mode">
       ⊙
     </button>
@@ -353,5 +358,56 @@
     font-size: 0.75rem;
     color: var(--danger, #e05252);
     margin-left: 0.5rem;
+  }
+
+  .logo-text-mobile {
+    display: none;
+  }
+
+  .desktop-only {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  /* Mobile responsive breakpoint */
+  @media (max-width: 640px) {
+    .toolbar {
+      height: 40px;
+      padding: 0 0.5rem;
+    }
+
+    .logo {
+      display: none;
+    }
+
+    .logo-text-mobile {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .filename {
+      display: none;
+    }
+
+    .desktop-only {
+      display: none;
+    }
+
+    .btn-secondary {
+      font-size: 0.65rem;
+      padding: 0.2rem 0.4rem;
+    }
+
+    .btn-icon {
+      font-size: 0.75rem;
+      padding: 0.2rem 0.3rem;
+    }
+
+    .focus-btn {
+      font-size: 0.85rem;
+    }
   }
 </style>
