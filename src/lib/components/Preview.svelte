@@ -1,0 +1,65 @@
+<script lang="ts">
+  import { marked } from 'marked';
+  import { files } from '$lib/state/files.svelte';
+
+  let html = $derived(
+    files.activeFile?.content
+      ? (marked.parse(files.activeFile.content) as string)
+      : '<p style="color:var(--text-faint);font-size:0.85rem;">Nothing to preview yet.</p>'
+  );
+
+  let wordCount = $derived(
+    (files.activeFile?.content ?? '').trim().split(/\s+/).filter(Boolean).length
+  );
+  let charCount = $derived((files.activeFile?.content ?? '').length);
+</script>
+
+<div class="preview">
+  <div class="preview-body prose" role="document">
+    {@html html}
+  </div>
+  <div class="preview-footer">
+    <span>{wordCount} words · {charCount} chars</span>
+  </div>
+</div>
+
+<style>
+  .preview {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--bg-subtle);
+  }
+
+  .preview-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem 1.2rem;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 0.9rem;
+    line-height: 1.7;
+    color: var(--text);
+  }
+
+  .preview-footer {
+    padding: 0.3rem 0.7rem;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 0.65rem;
+    color: var(--text-faint);
+    flex-shrink: 0;
+  }
+
+  /* Prose styles */
+  .prose :global(h1) { font-size: 1.5rem; font-weight: 700; margin: 0.5rem 0 0.75rem; font-family: system-ui, sans-serif; }
+  .prose :global(h2) { font-size: 1.2rem; font-weight: 600; margin: 1rem 0 0.5rem; font-family: system-ui, sans-serif; }
+  .prose :global(h3) { font-size: 1rem; font-weight: 600; margin: 0.8rem 0 0.4rem; font-family: system-ui, sans-serif; }
+  .prose :global(p) { margin-bottom: 0.75rem; }
+  .prose :global(ul), .prose :global(ol) { padding-left: 1.4rem; margin-bottom: 0.75rem; }
+  .prose :global(li) { margin-bottom: 0.2rem; }
+  .prose :global(code) { font-family: monospace; font-size: 0.82em; background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 3px; color: var(--code-text); }
+  .prose :global(pre) { background: var(--code-bg); border-radius: 6px; padding: 0.8rem 1rem; margin-bottom: 0.75rem; overflow-x: auto; }
+  .prose :global(pre code) { background: none; padding: 0; font-size: 0.82rem; color: var(--text); }
+  .prose :global(blockquote) { border-left: 3px solid var(--border); padding-left: 0.8rem; color: var(--text-muted); font-style: italic; margin-bottom: 0.75rem; }
+  .prose :global(a) { color: var(--accent); }
+  .prose :global(hr) { border: none; border-top: 1px solid var(--border); margin: 1rem 0; }
+</style>
