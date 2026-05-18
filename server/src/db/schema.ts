@@ -4,27 +4,40 @@ import type { User } from '../types'
 export function migrate(db: Database): void {
   db.run(`
     CREATE TABLE IF NOT EXISTS users (
-      id         INTEGER PRIMARY KEY,
-      github_id  INTEGER UNIQUE NOT NULL,
-      login      TEXT NOT NULL,
-      avatar_url TEXT,
-      created_at TEXT DEFAULT (datetime('now'))
+      id                  INTEGER PRIMARY KEY,
+      github_id           INTEGER UNIQUE NOT NULL,
+      login               TEXT NOT NULL,
+      avatar_url          TEXT,
+      github_access_token TEXT,
+      github_token_scope  TEXT,
+      created_at          TEXT DEFAULT (datetime('now'))
     )
   `)
+  // Safe to run on existing DBs — no-op if column exists
+  try { db.run(`ALTER TABLE users ADD COLUMN github_access_token TEXT`) } catch {}
+  try { db.run(`ALTER TABLE users ADD COLUMN github_token_scope TEXT`) } catch {}
 }
 
 export function upsertUser(
   db: Database,
-  data: { github_id: number; login: string; avatar_url: string | null }
+  data: {
+    github_id: number
+    login: string
+    avatar_url: string | null
+    github_access_token: string
+    github_token_scope: string
+  }
 ): User {
-  return db.query<User, [number, string, string | null]>(`
-    INSERT INTO users (github_id, login, avatar_url)
-    VALUES (?, ?, ?)
+  return db.query<User, [number, string, string | null, string, string]>(`
+    INSERT INTO users (github_id, login, avatar_url, github_access_token, github_token_scope)
+    VALUES (?, ?, ?, ?, ?)
     ON CONFLICT (github_id) DO UPDATE SET
-      login = excluded.login,
-      avatar_url = excluded.avatar_url
+      login               = excluded.login,
+      avatar_url          = excluded.avatar_url,
+      github_access_token = excluded.github_access_token,
+      github_token_scope  = excluded.github_token_scope
     RETURNING *
-  `).get(data.github_id, data.login, data.avatar_url)!
+  `).get(data.github_id, data.login, data.avatar_url, data.github_access_token, data.github_token_scope)!
 }
 
 export function getUserByGithubId(db: Database, github_id: number): User | null {
