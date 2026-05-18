@@ -6,10 +6,43 @@
   import { convertDocxToMarkdown } from '$lib/utils/docx';
   import TemplateModal from '$lib/components/TemplateModal.svelte';
   import TableEditor from '$lib/components/TableEditor.svelte';
+  import { syncNotes, SyncError } from '$lib/utils/sync';
 
   let fileInput: HTMLInputElement;
   let showTemplates = $state(false);
   let showTableEditor = $state(false);
+
+  type SyncState = 'idle' | 'syncing' | 'success' | 'error'
+  let syncState = $state<SyncState>('idle')
+  let syncError = $state<string | null>(null)
+
+  async function handleSync() {
+    if (syncState === 'syncing') return
+    syncState = 'syncing'
+    syncError = null
+    try {
+      const localNotes = files.list.map(f => ({
+        name: f.name,
+        content: f.content,
+        updatedAt: f.updatedAt,
+      }))
+      const merged = await syncNotes(localNotes)
+      const handleMap = new Map(files.list.map(f => [f.name, f.handle]))
+      const newList = merged.map(n => ({
+        name: n.name,
+        content: n.content,
+        updatedAt: n.updatedAt,
+        handle: handleMap.get(n.name) ?? null,
+        dirty: false,
+      }))
+      files.replaceAll(newList)
+      syncState = 'success'
+      setTimeout(() => { syncState = 'idle' }, 2000)
+    } catch (err) {
+      syncState = 'error'
+      syncError = err instanceof SyncError ? err.message : 'Sync failed'
+    }
+  }
 
   function exportMd() {
     const active = files.activeFile;
@@ -67,6 +100,26 @@
     {/if}
     {#if auth.user}
       <span class="auth-login">{auth.user.login}</span>
+      {#if !auth.user.has_repo_scope}
+        <span class="sync-notice">Repo access needed — <a href={auth.signInUrl} class="sync-reconnect">Reconnect</a></span>
+      {:else}
+        <button
+          class="btn-secondary sync-btn"
+          onclick={handleSync}
+          disabled={syncState === 'syncing'}
+          title={syncState === 'error' ? (syncError ?? 'Sync failed') : 'Sync to GitHub'}
+        >
+          {#if syncState === 'syncing'}
+            ↻
+          {:else if syncState === 'success'}
+            Synced ✓
+          {:else if syncState === 'error'}
+            ● Sync error
+          {:else}
+            ↑↓ Sync
+          {/if}
+        </button>
+      {/if}
       <button class="btn-secondary" onclick={() => auth.logout()}>Sign out</button>
     {:else}
       <a class="btn-secondary" href={auth.signInUrl}>Sign in with GitHub</a>
@@ -177,5 +230,23 @@
   .auth-error {
     font-size: 0.75rem;
     color: var(--danger, #e05252);
+  }
+
+  .sync-btn {
+    min-width: 72px;
+  }
+
+  .sync-notice {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+
+  .sync-reconnect {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .sync-reconnect:hover {
+    text-decoration: underline;
   }
 </style>
