@@ -19,6 +19,7 @@ export function authRoutes(config: AuthConfig): Hono<{ Variables: AppVariables }
     const state = crypto.randomUUID()
     setCookie(c, 'oauth_state', state, {
       httpOnly: true,
+      secure: true,
       sameSite: 'Lax',
       maxAge: 600,
       path: '/',
@@ -40,6 +41,9 @@ export function authRoutes(config: AuthConfig): Hono<{ Variables: AppVariables }
     if (!code || !state || !cookieState || state !== cookieState) {
       return c.redirect(`${FRONTEND_URL}?error=auth_failed`)
     }
+
+    // Clear the used state cookie
+    setCookie(c, 'oauth_state', '', { maxAge: 0, path: '/', httpOnly: true })
 
     try {
       const tokenRes = await fetch('https://github.com/login/oauth/access_token', {

@@ -8,15 +8,20 @@ interface AuthUser {
   avatar_url: string | null
 }
 
-const _auth = $state<{ user: AuthUser | null; loading: boolean }>({
+const _auth = $state<{ user: AuthUser | null; loading: boolean; error: string | null }>({
   user: null,
   loading: false,
+  error: null,
 })
 
 export const auth = {
   get user() { return _auth.user },
   get loading() { return _auth.loading },
+  get error() { return _auth.error },
   get signInUrl() { return `${API_BASE}/auth/github` },
+
+  clearError() { _auth.error = null },
+  setError(msg: string | null) { _auth.error = msg },
 
   setToken(token: string) {
     if (typeof localStorage !== 'undefined') {

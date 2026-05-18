@@ -16,13 +16,23 @@
   onMount(() => {
     const params = new URLSearchParams(window.location.search)
     const token = params.get('token')
-    if (token) {
-      auth.setToken(token)
+    const errorParam = params.get('error')
+
+    if (token || errorParam) {
       const url = new URL(window.location.href)
       url.searchParams.delete('token')
       url.searchParams.delete('error')
       history.replaceState({}, '', url)
     }
+
+    if (token) {
+      auth.setToken(token)
+    }
+
+    if (errorParam === 'auth_failed') {
+      auth.setError('Sign in failed. Please try again.')
+    }
+
     auth.init()
   })
 

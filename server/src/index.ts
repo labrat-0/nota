@@ -32,7 +32,7 @@ export function createApp(db: Database): Hono<{ Variables: AppVariables }> {
 }
 
 if (import.meta.main) {
-  const required = ['JWT_SECRET', 'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'FRONTEND_URL']
+  const required = ['JWT_SECRET', 'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'FRONTEND_URL', 'API_URL']
   for (const key of required) {
     if (!process.env[key]) {
       console.error(`Missing required env var: ${key}`)

@@ -41,6 +41,35 @@ describe('GET /auth/github', () => {
   })
 })
 
+describe('GET /auth/callback (CSRF failure paths)', () => {
+  it('redirects with error when state cookie is missing', async () => {
+    const res = await app.request('/auth/callback?code=abc&state=xyz')
+    expect(res.status).toBe(302)
+    const location = res.headers.get('Location') ?? ''
+    expect(location).toContain('error=auth_failed')
+  })
+
+  it('redirects with error when state does not match cookie', async () => {
+    // First hit /auth/github to set the state cookie
+    const initRes = await app.request('/auth/github')
+    const cookieHeader = initRes.headers.get('Set-Cookie') ?? ''
+    // Use a wrong state value
+    const res = await app.request('/auth/callback?code=abc&state=wrong-state', {
+      headers: { Cookie: cookieHeader },
+    })
+    expect(res.status).toBe(302)
+    const location = res.headers.get('Location') ?? ''
+    expect(location).toContain('error=auth_failed')
+  })
+
+  it('redirects with error when code is missing', async () => {
+    const res = await app.request('/auth/callback?state=xyz')
+    expect(res.status).toBe(302)
+    const location = res.headers.get('Location') ?? ''
+    expect(location).toContain('error=auth_failed')
+  })
+})
+
 describe('GET /me', () => {
   it('returns 401 with no Authorization header', async () => {
     const res = await app.request('/me')
