@@ -5,15 +5,15 @@
   let goalInput = $state('');
   let showGoalInput = $state(false);
 
-  const wordCount = $derived(() => {
+  const wordCount = $derived.by(() => {
     const content = files.activeFile?.content ?? '';
     return content.trim() ? content.trim().split(/\s+/).length : 0;
   });
 
-  const progress = $derived(() => {
+  const progress = $derived.by(() => {
     if (!focus.wordGoal) return null;
-    const pct = Math.min(100, Math.round((wordCount() / focus.wordGoal) * 100));
-    return { pct, done: wordCount() >= focus.wordGoal };
+    const pct = Math.min(100, Math.round((wordCount / focus.wordGoal) * 100));
+    return { pct, done: wordCount >= focus.wordGoal };
   });
 
   function submitGoal() {
@@ -26,14 +26,14 @@
 
 <div class="focus-bar">
   <div class="focus-stats">
-    <span class="word-count">{wordCount()} words</span>
-    {#if progress()}
-      <span class="goal-progress" class:done={progress()!.done}>
-        / {focus.wordGoal} ({progress()!.pct}%)
+    <span class="word-count">{wordCount} words</span>
+    {#if progress}
+      <span class="goal-progress" class:done={progress.done}>
+        / {focus.wordGoal} ({progress.pct}%)
       </span>
-      {#if progress()!.pct > 0}
+      {#if progress.pct > 0}
         <div class="progress-track">
-          <div class="progress-fill" style="width:{progress()!.pct}%"></div>
+          <div class="progress-fill" style="width:{progress.pct}%"></div>
         </div>
       {/if}
     {/if}
