@@ -6,6 +6,7 @@ interface AuthUser {
   github_id: number
   login: string
   avatar_url: string | null
+  has_repo_scope: boolean
 }
 
 const _auth = $state<{ user: AuthUser | null; loading: boolean; error: string | null }>({
@@ -19,6 +20,7 @@ export const auth = {
   get loading() { return _auth.loading },
   get error() { return _auth.error },
   get signInUrl() { return `${API_BASE}/auth/github` },
+  get apiBase() { return API_BASE },
 
   clearError() { _auth.error = null },
   setError(msg: string | null) { _auth.error = msg },
