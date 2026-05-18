@@ -4,6 +4,7 @@ import { Database } from 'bun:sqlite'
 import type { AppVariables } from './types'
 import { authRoutes } from './routes/auth'
 import { meRoutes } from './routes/me'
+import { syncRoutes } from './routes/sync'
 
 export function createApp(db: Database): Hono<{ Variables: AppVariables }> {
   const FRONTEND_URL = process.env.FRONTEND_URL ?? 'http://localhost:5173'
@@ -27,6 +28,7 @@ export function createApp(db: Database): Hono<{ Variables: AppVariables }> {
   app.get('/health', (c) => c.text('OK'))
   app.route('/auth', authRoutes({ GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, FRONTEND_URL, API_URL }))
   app.route('/me', meRoutes())
+  app.route('/sync', syncRoutes())
 
   return app
 }
