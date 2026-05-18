@@ -4,6 +4,7 @@
   import { focus } from '$lib/state/focus.svelte';
   import { auth } from '$lib/state/auth.svelte';
   import { convertDocxToMarkdown } from '$lib/utils/docx';
+  import { exportToFormat, type ExportFormat, ExportError } from '$lib/utils/export';
   import TemplateModal from '$lib/components/TemplateModal.svelte';
   import TableEditor from '$lib/components/TableEditor.svelte';
   import { syncNotes, SyncError } from '$lib/utils/sync';
@@ -11,6 +12,8 @@
   let fileInput: HTMLInputElement;
   let showTemplates = $state(false);
   let showTableEditor = $state(false);
+  let showExportMenu = $state(false);
+  let exportError = $state<string | null>(null);
 
   type SyncState = 'idle' | 'syncing' | 'success' | 'error'
   let syncState = $state<SyncState>('idle')
@@ -56,6 +59,24 @@
     URL.revokeObjectURL(url);
   }
 
+  async function handleExport(format: 'md' | ExportFormat) {
+    const active = files.activeFile;
+    if (!active) return;
+
+    exportError = null;
+    showExportMenu = false;
+
+    try {
+      if (format === 'md') {
+        exportMd();
+      } else {
+        await exportToFormat(active.content, format, active.name);
+      }
+    } catch (err) {
+      exportError = err instanceof ExportError ? err.message : 'Export failed';
+    }
+  }
+
   async function handleDocxImport(e: Event) {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
@@ -89,9 +110,28 @@
     <button class="btn-secondary" onclick={() => showTableEditor = true} disabled={!files.activeFile}>
       Insert Table
     </button>
-    <button class="btn-secondary" onclick={exportMd} disabled={!files.activeFile}>
-      Export .md
-    </button>
+    <div class="export-menu-wrapper">
+      <button
+        class="btn-secondary"
+        onclick={() => showExportMenu = !showExportMenu}
+        disabled={!files.activeFile}
+        title="Export file to various formats"
+      >
+        Export ▾
+      </button>
+      {#if showExportMenu}
+        <div class="export-dropdown">
+          <button onclick={() => handleExport('md')} class="export-option">.md (Markdown)</button>
+          <button onclick={() => handleExport('html')} class="export-option">HTML</button>
+          <button onclick={() => handleExport('docx')} class="export-option">DOCX (Word)</button>
+          <button onclick={() => handleExport('epub')} class="export-option">EPUB (eBook)</button>
+          <button onclick={() => handleExport('rst')} class="export-option">RST (reStructuredText)</button>
+        </div>
+      {/if}
+    </div>
+    {#if exportError}
+      <span class="export-error">{exportError}</span>
+    {/if}
     <button class="btn-secondary" onclick={() => fileInput.click()}>
       Import DOCX
     </button>
@@ -264,5 +304,54 @@
 
   .sync-reconnect:hover {
     text-decoration: underline;
+  }
+
+  .export-menu-wrapper {
+    position: relative;
+  }
+
+  .export-dropdown {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    min-width: 140px;
+    z-index: 10;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    margin-top: 4px;
+  }
+
+  .export-option {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 0.5rem 0.7rem;
+    border: none;
+    background: none;
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.75rem;
+    transition: background 0.12s;
+  }
+
+  .export-option:hover {
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+
+  .export-option:first-child {
+    border-radius: 5px 5px 0 0;
+  }
+
+  .export-option:last-child {
+    border-radius: 0 0 5px 5px;
+  }
+
+  .export-error {
+    font-size: 0.75rem;
+    color: var(--danger, #e05252);
+    margin-left: 0.5rem;
   }
 </style>
