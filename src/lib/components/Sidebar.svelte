@@ -2,9 +2,12 @@
 <script lang="ts">
   import { files } from '$lib/state/files.svelte';
   import { openFile } from '$lib/utils/fsa';
+  import { deleteNote, DeleteError } from '$lib/utils/delete';
 
   let renamingId: string | null = $state(null);
   let renameValue = $state('');
+  let deleteError: string | null = $state(null);
+  let deletingId: string | null = $state(null);
 
   function startRename(id: string, name: string) {
     renamingId = id;
@@ -33,6 +36,26 @@
     if (!result) return;
     files.addFile({ name: result.name, content: result.content, handle: result.handle, dirty: false });
   }
+
+  async function handleDelete(id: string, filename: string) {
+    deletingId = id;
+    deleteError = null;
+    try {
+      await deleteNote(id, filename);
+    } catch (err) {
+      if (err instanceof DeleteError) {
+        deleteError = err.message;
+      } else {
+        deleteError = 'Unknown error during delete';
+      }
+    } finally {
+      deletingId = null;
+    }
+  }
+
+  function dismissError() {
+    deleteError = null;
+  }
 </script>
 
 <div class="sidebar">
@@ -50,20 +73,38 @@
           />
         </div>
       {:else}
-        <button
-          class="file-item"
-          class:active={file.id === files.activeId}
-          onclick={() => files.setActive(file.id)}
-          ondblclick={() => startRename(file.id, file.name)}
-          title="Double-click to rename"
-        >
-          <span class="file-icon">📄</span>
-          <span class="file-name">{file.name}</span>
-          {#if file.dirty}<span class="dirty-dot">•</span>{/if}
-        </button>
+        <div class="file-item-wrapper" class:deleting={deletingId === file.id}>
+          <button
+            class="file-item"
+            class:active={file.id === files.activeId}
+            onclick={() => files.setActive(file.id)}
+            ondblclick={() => startRename(file.id, file.name)}
+            title="Double-click to rename"
+          >
+            <span class="file-icon">📄</span>
+            <span class="file-name">{file.name}</span>
+            {#if file.dirty}<span class="dirty-dot">•</span>{/if}
+          </button>
+          <button
+            class="file-delete"
+            onclick={() => handleDelete(file.id, file.name)}
+            disabled={deletingId === file.id}
+            title="Delete file"
+            aria-label="Delete {file.name}"
+          >
+            {#if deletingId === file.id}⏳{:else}✕{/if}
+          </button>
+        </div>
       {/if}
     {/each}
   </div>
+
+  {#if deleteError}
+    <div class="delete-error">
+      <span class="error-text">{deleteError}</span>
+      <button class="error-dismiss" onclick={dismissError}>✕</button>
+    </div>
+  {/if}
 
   <div class="sidebar-actions">
     <button class="action-btn" onclick={() => files.newFile()}>+ New</button>
@@ -80,11 +121,22 @@
 
   .file-list { flex: 1; overflow-y: auto; padding: 0.4rem; }
 
+  .file-item-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin-bottom: 0.1rem;
+  }
+
+  .file-item-wrapper.deleting .file-delete {
+    opacity: 0.5;
+  }
+
   .file-item {
     display: flex;
     align-items: center;
     gap: 0.3rem;
-    width: 100%;
+    flex: 1;
     text-align: left;
     padding: 0.3rem 0.5rem;
     border: none;
@@ -93,7 +145,6 @@
     cursor: pointer;
     color: var(--text-muted);
     font-size: 0.75rem;
-    margin-bottom: 0.1rem;
   }
 
   .file-item:hover { background: var(--bg-surface); }
@@ -113,6 +164,40 @@
 
   .dirty-dot { color: var(--accent); font-weight: bold; }
 
+  .file-delete {
+    display: none;
+    padding: 0.2rem 0.4rem;
+    margin-right: 0.2rem;
+    border: none;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.7rem;
+    transition: color 0.12s, background 0.12s;
+  }
+
+  .file-item-wrapper:hover .file-delete {
+    display: inline-block;
+  }
+
+  .file-delete:hover {
+    color: #ff5555;
+    background: rgba(255, 85, 85, 0.1);
+  }
+
+  .file-delete:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  /* Show delete button on touch/mobile */
+  @media (hover: none) and (pointer: coarse) {
+    .file-delete {
+      display: inline-block;
+    }
+  }
+
   .rename-input {
     flex: 1;
     font-size: 0.72rem;
@@ -124,6 +209,39 @@
     outline: none;
     padding: 0;
     min-width: 0;
+  }
+
+  .delete-error {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    margin: 0 0.4rem 0.4rem 0.4rem;
+    background: rgba(255, 85, 85, 0.1);
+    border: 1px solid #ff5555;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    color: #ff5555;
+  }
+
+  .error-text {
+    flex: 1;
+  }
+
+  .error-dismiss {
+    padding: 0;
+    width: 1rem;
+    height: 1rem;
+    border: none;
+    background: transparent;
+    color: #ff5555;
+    cursor: pointer;
+    font-size: 0.7rem;
+    transition: opacity 0.12s;
+  }
+
+  .error-dismiss:hover {
+    opacity: 0.7;
   }
 
   .sidebar-actions {
