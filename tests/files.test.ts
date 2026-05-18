@@ -35,4 +35,15 @@ describe('files state', () => {
     files.updateContent('# Hello');
     expect(files.activeFile?.content).toBe('# Hello');
   });
+
+  it('updateContent sets updatedAt to current timestamp', async () => {
+    vi.resetModules()
+    const { files } = await import('../src/lib/state/files.svelte')
+    const before = Date.now()
+    files.updateContent('hello')
+    const after = Date.now()
+    const active = files.activeFile!
+    expect(active.updatedAt).toBeGreaterThanOrEqual(before)
+    expect(active.updatedAt).toBeLessThanOrEqual(after)
+  });
 });
