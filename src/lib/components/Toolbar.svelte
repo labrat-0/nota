@@ -1,0 +1,107 @@
+<script lang="ts">
+  import { theme } from '$lib/state/theme.svelte';
+  import { files } from '$lib/state/files.svelte';
+  import { convertDocxToMarkdown } from '$lib/utils/docx';
+
+  let fileInput: HTMLInputElement;
+
+  async function handleDocxImport(e: Event) {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    const md = await convertDocxToMarkdown(file);
+    files.addFile({ name: file.name.replace(/\.docx$/i, '.md'), content: md, handle: null, dirty: true });
+    fileInput.value = '';
+  }
+</script>
+
+<header class="toolbar">
+  <div class="toolbar-left">
+    <span class="logo">nota</span>
+    {#if files.activeFile}
+      <span class="filename" class:dirty={files.activeFile.dirty}>
+        {files.activeFile.name}{files.activeFile.dirty ? ' •' : ''}
+      </span>
+    {/if}
+  </div>
+
+  <div class="toolbar-right">
+    <button class="btn-secondary" onclick={() => fileInput.click()}>
+      Import DOCX
+    </button>
+    <input
+      bind:this={fileInput}
+      type="file"
+      accept=".docx"
+      style="display:none"
+      onchange={handleDocxImport}
+    />
+    <button class="btn-icon" onclick={() => theme.toggle()} aria-label="Toggle dark mode">
+      {theme.dark ? '☀️' : '🌙'}
+    </button>
+  </div>
+</header>
+
+<style>
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--toolbar-height);
+    padding: 0 0.8rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+
+  .toolbar-left, .toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .logo {
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .filename {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+
+  .filename.dirty {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .btn-secondary {
+    font-size: 0.72rem;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .btn-secondary:hover {
+    background: var(--bg-surface);
+    color: var(--text);
+  }
+
+  .btn-icon {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 0.9rem;
+    line-height: 1;
+    padding: 0.2rem;
+  }
+
+  .btn-icon:hover {
+    opacity: 0.7;
+  }
+</style>
