@@ -6,6 +6,7 @@ export interface FileEntry {
   content: string;
   handle: FileSystemFileHandle | null;
   dirty: boolean;
+  updatedAt: number;
 }
 
 const STORAGE_KEY = 'nota-files'
@@ -16,6 +17,7 @@ const initialFile: FileEntry = {
   content: '',
   handle: null,
   dirty: false,
+  updatedAt: Date.now(),
 };
 
 function loadFromStorage(): { list: FileEntry[]; activeId: string } {
@@ -24,7 +26,7 @@ function loadFromStorage(): { list: FileEntry[]; activeId: string } {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return { list: [initialFile], activeId: initialFile.id }
     const parsed = JSON.parse(raw) as { list: Omit<FileEntry, 'handle'>[]; activeId: string }
-    const list = parsed.list.map(f => ({ ...f, handle: null }))
+    const list = parsed.list.map(f => ({ ...f, handle: null, updatedAt: f.updatedAt ?? Date.now() }))
     return { list, activeId: parsed.activeId }
   } catch {
     return { list: [initialFile], activeId: initialFile.id }
@@ -50,7 +52,7 @@ export const files = {
   },
 
   newFile() {
-    const f: FileEntry = { id: nanoid(), name: 'untitled.md', content: '', handle: null, dirty: false };
+    const f: FileEntry = { id: nanoid(), name: 'untitled.md', content: '', handle: null, dirty: false, updatedAt: Date.now() };
     _files.list.push(f);
     _files.activeId = f.id;
     persist();
@@ -62,11 +64,11 @@ export const files = {
 
   updateContent(content: string) {
     const f = _files.list.find(f => f.id === _files.activeId);
-    if (f) { f.content = content; f.dirty = true; persist(); }
+    if (f) { f.content = content; f.dirty = true; f.updatedAt = Date.now(); persist(); }
   },
 
   addFile(entry: Omit<FileEntry, 'id'>) {
-    const f = { ...entry, id: nanoid() };
+    const f = { ...entry, id: nanoid(), updatedAt: entry.updatedAt ?? Date.now() };
     _files.list.push(f);
     _files.activeId = f.id;
     persist();
@@ -86,5 +88,13 @@ export const files = {
   renameFile(id: string, name: string) {
     const f = _files.list.find(f => f.id === id);
     if (f) { f.name = name; persist(); }
+  },
+
+  replaceAll(entries: Omit<FileEntry, 'id'>[]) {
+    const newList = entries.map(e => ({ ...e, id: nanoid() }))
+    _files.list.length = 0
+    _files.list.push(...newList)
+    _files.activeId = newList[0]?.id ?? ''
+    persist()
   },
 };
