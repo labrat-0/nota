@@ -67,7 +67,14 @@
 
 <header class="toolbar">
   <div class="toolbar-left">
-    <span class="logo">nota</span>
+    <span class="logo">
+      <svg class="logo-icon" viewBox="0 0 20 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M3 2h10l4 4v16a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M13 2v4h4" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M5 10h10M5 14h10M5 18h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      nota
+    </span>
     {#if files.activeFile}
       <span class="filename" class:dirty={files.activeFile.dirty}>
         {files.activeFile.name}{files.activeFile.dirty ? ' •' : ''}
@@ -160,10 +167,19 @@
   }
 
   .logo {
-    font-size: 0.9rem;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.95rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    color: var(--text);
+  }
+
+  .logo-icon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
   }
 
   .filename {
