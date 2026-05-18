@@ -6,12 +6,19 @@
   import Editor from '$lib/components/Editor.svelte';
   import Preview from '$lib/components/Preview.svelte';
   import FocusBar from '$lib/components/FocusBar.svelte';
+  import BottomTabBar from '$lib/components/BottomTabBar.svelte';
   import { layout } from '$lib/state/layout.svelte';
   import { focus } from '$lib/state/focus.svelte';
   import { files } from '$lib/state/files.svelte';
   import { saveFile, saveFileAs } from '$lib/utils/fsa';
   import { auth } from '$lib/state/auth.svelte';
   import { onMount } from 'svelte';
+
+  let isMobile = $state(false);
+
+  function checkMobile() {
+    isMobile = window.innerWidth < 640;
+  }
 
   onMount(() => {
     const params = new URLSearchParams(window.location.search)
@@ -34,6 +41,14 @@
     }
 
     auth.init()
+
+    // Check mobile on mount
+    checkMobile()
+    window.addEventListener('resize', checkMobile)
+
+    return () => {
+      window.removeEventListener('resize', checkMobile)
+    }
   })
 
   function handleKeydown(e: KeyboardEvent) {
@@ -73,19 +88,41 @@
 
 <div class="app" class:focus-mode={focus.active}>
   <Toolbar />
-  <div class="workspace">
-    <Pane open={layout.sidebarOpen} onToggle={layout.toggleSidebar} label="Files" side="left" width="180px">
-      <Sidebar />
-    </Pane>
+  <div class="workspace" class:mobile={isMobile}>
+    {#if isMobile}
+      <!-- Mobile: single active pane -->
+      {#if layout.activePane === 'files'}
+        <Pane open={true} onToggle={() => {}} label="Files" side="left" width="100%">
+          <Sidebar />
+        </Pane>
+      {:else if layout.activePane === 'edit'}
+        <div class="editor-pane">
+          <Editor />
+        </div>
+      {:else if layout.activePane === 'preview'}
+        <Pane open={true} onToggle={() => {}} label="Preview" side="right" width="100%">
+          <Preview />
+        </Pane>
+      {/if}
+    {:else}
+      <!-- Desktop: three panes -->
+      <Pane open={layout.sidebarOpen} onToggle={layout.toggleSidebar} label="Files" side="left" width="180px">
+        <Sidebar />
+      </Pane>
 
-    <div class="editor-pane">
-      <Editor />
-    </div>
+      <div class="editor-pane">
+        <Editor />
+      </div>
 
-    <Pane open={layout.previewOpen} onToggle={layout.togglePreview} label="Preview" side="right" width="45%">
-      <Preview />
-    </Pane>
+      <Pane open={layout.previewOpen} onToggle={layout.togglePreview} label="Preview" side="right" width="45%">
+        <Preview />
+      </Pane>
+    {/if}
   </div>
+
+  {#if isMobile}
+    <BottomTabBar />
+  {/if}
 
   {#if focus.active}
     <FocusBar />
@@ -104,6 +141,10 @@
     display: flex;
     flex: 1;
     overflow: hidden;
+  }
+
+  .workspace.mobile {
+    padding-bottom: 50px;
   }
 
   .editor-pane {
