@@ -27,7 +27,7 @@ export function authRoutes(config: AuthConfig): Hono<{ Variables: AppVariables }
     const params = new URLSearchParams({
       client_id: GITHUB_CLIENT_ID,
       redirect_uri: `${API_URL}/auth/callback`,
-      scope: 'read:user',
+      scope: 'read:user repo',
       state,
     })
     return c.redirect(`https://github.com/login/oauth/authorize?${params}`)

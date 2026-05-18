@@ -36,7 +36,7 @@ describe('GET /auth/github', () => {
     const location = res.headers.get('Location') ?? ''
     expect(location).toContain('https://github.com/login/oauth/authorize')
     expect(location).toContain('client_id=test-client-id')
-    expect(location).toContain('scope=read')
+    expect(location).toContain('scope=read%3Auser+repo')
     expect(location).toContain('state=')
   })
 })
