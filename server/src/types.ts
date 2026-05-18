@@ -8,6 +8,9 @@ export interface User {
   github_access_token: string | null
   github_token_scope: string | null
   created_at: string
+  plan: string | null
+  ai_credits: number | null
+  ai_credits_reset_at: string | null
 }
 
 export type AppVariables = {
