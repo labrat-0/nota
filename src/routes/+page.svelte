@@ -11,13 +11,51 @@
   import { focus } from '$lib/state/focus.svelte';
   import { files } from '$lib/state/files.svelte';
   import { saveFile, saveFileAs } from '$lib/utils/fsa';
+  import { convertDocxToMarkdown } from '$lib/utils/docx';
   import { auth } from '$lib/state/auth.svelte';
   import { onMount } from 'svelte';
 
   let isMobile = $state(false);
+  let dragActive = $state(false);
+  let dragDepth = 0;
 
   function checkMobile() {
     isMobile = window.innerWidth < 640;
+  }
+
+  function handleDragEnter(e: DragEvent) {
+    if (!e.dataTransfer?.types.includes('Files')) return;
+    e.preventDefault();
+    dragDepth++;
+    dragActive = true;
+  }
+
+  function handleDragOver(e: DragEvent) {
+    if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+  }
+
+  function handleDragLeave() {
+    dragDepth--;
+    if (dragDepth <= 0) {
+      dragDepth = 0;
+      dragActive = false;
+    }
+  }
+
+  async function handleDrop(e: DragEvent) {
+    e.preventDefault();
+    dragDepth = 0;
+    dragActive = false;
+    const dropped = Array.from(e.dataTransfer?.files ?? []);
+    for (const file of dropped) {
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith('.docx')) {
+        const md = await convertDocxToMarkdown(file);
+        files.addFile({ name: file.name.replace(/\.docx$/i, '.md'), content: md, handle: null, dirty: true });
+      } else if (lower.endsWith('.md') || lower.endsWith('.markdown') || lower.endsWith('.txt') || file.type.startsWith('text/')) {
+        files.addFile({ name: file.name, content: await file.text(), handle: null, dirty: true });
+      }
+    }
   }
 
   onMount(() => {
@@ -86,7 +124,16 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="app" class:focus-mode={focus.active}>
+<div
+  class="app"
+  class:focus-mode={focus.active}
+  ondragenter={handleDragEnter}
+  ondragover={handleDragOver}
+  ondragleave={handleDragLeave}
+  ondrop={handleDrop}
+  role="application"
+  aria-label="Nota editor"
+>
   <Toolbar />
   <div class="workspace" class:mobile={isMobile}>
     {#if isMobile}
@@ -106,7 +153,7 @@
       {/if}
     {:else}
       <!-- Desktop: three panes -->
-      <Pane open={layout.sidebarOpen} onToggle={layout.toggleSidebar} label="Files" side="left" width="180px">
+      <Pane open={layout.sidebarOpen} onToggle={layout.toggleSidebar} label="Files" side="left" width="180px" resizable>
         <Sidebar />
       </Pane>
 
@@ -114,7 +161,7 @@
         <Editor />
       </div>
 
-      <Pane open={layout.previewOpen} onToggle={layout.togglePreview} label="Preview" side="right" width="45%">
+      <Pane open={layout.previewOpen} onToggle={layout.togglePreview} label="Preview" side="right" width="45%" resizable>
         <Preview />
       </Pane>
     {/if}
@@ -126,6 +173,12 @@
 
   {#if focus.active}
     <FocusBar />
+  {/if}
+
+  {#if dragActive}
+    <div class="drop-overlay">
+      <div class="drop-message">Drop <strong>.md</strong> or <strong>.docx</strong> to open</div>
+    </div>
   {/if}
 </div>
 
@@ -163,5 +216,29 @@
 
   .app.focus-mode .editor-pane {
     padding-bottom: 32px;
+  }
+
+  .drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+  }
+
+  .drop-message {
+    padding: 1.5rem 2.5rem;
+    border: 2px dashed var(--accent);
+    border-radius: 10px;
+    background: var(--bg-subtle);
+    color: var(--text);
+    font-size: 0.95rem;
+  }
+
+  .drop-message strong {
+    color: var(--accent);
   }
 </style>
