@@ -6,6 +6,7 @@
   import { markdown } from '@codemirror/lang-markdown';
   import { defaultKeymap, historyKeymap, history } from '@codemirror/commands';
   import { files } from '$lib/state/files.svelte';
+  import { editorBus } from '$lib/state/editor-bus.svelte';
 
   let container: HTMLDivElement;
   let view: EditorView;
@@ -55,6 +56,19 @@
       } finally {
         ignoreNextUpdate = false;
       }
+    }
+  });
+
+  // Insert programmatic text at cursor (templates, AI completions, etc.)
+  $effect(() => {
+    const text = editorBus.pending;
+    if (text !== null && view) {
+      editorBus.consume();
+      const { from, to } = view.state.selection.main;
+      view.dispatch({
+        changes: { from, to, insert: text },
+        selection: { anchor: from + text.length },
+      });
     }
   });
 </script>
