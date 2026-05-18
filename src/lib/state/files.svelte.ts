@@ -59,4 +59,9 @@ export const files = {
     const f = _files.list.find(f => f.id === id);
     if (f) f.dirty = false;
   },
+
+  renameFile(id: string, name: string) {
+    const f = _files.list.find(f => f.id === id);
+    if (f) f.name = name;
+  },
 };
