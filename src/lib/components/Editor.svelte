@@ -6,7 +6,6 @@
   import { markdown } from '@codemirror/lang-markdown';
   import { defaultKeymap, historyKeymap, history } from '@codemirror/commands';
   import { files } from '$lib/state/files.svelte';
-  import { theme } from '$lib/state/theme.svelte';
 
   let container: HTMLDivElement;
   let view: EditorView;
@@ -51,8 +50,11 @@
     const content = files.activeFile?.content ?? '';
     if (view && view.state.doc.toString() !== content) {
       ignoreNextUpdate = true;
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: content } });
-      ignoreNextUpdate = false;
+      try {
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: content } });
+      } finally {
+        ignoreNextUpdate = false;
+      }
     }
   });
 </script>
