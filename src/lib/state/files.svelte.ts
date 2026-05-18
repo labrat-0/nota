@@ -94,12 +94,7 @@ export const files = {
     const index = _files.list.findIndex(f => f.id === id);
     if (index === -1) return;
 
-    // If deleting active file, switch to next or first
-    if (_files.activeId === id) {
-      const nextIndex = index < _files.list.length - 1 ? index + 1 : Math.max(0, index - 1);
-      _files.activeId = _files.list[nextIndex]?.id ?? '';
-    }
-
+    const wasActive = _files.activeId === id;
     _files.list.splice(index, 1);
 
     // If no files left, create new untitled
@@ -114,6 +109,10 @@ export const files = {
       };
       _files.list.push(newFile);
       _files.activeId = newFile.id;
+    } else if (wasActive) {
+      // Only switch active file if we still have files
+      const nextIndex = Math.min(index, _files.list.length - 1);
+      _files.activeId = _files.list[nextIndex]?.id ?? '';
     }
 
     persist();
