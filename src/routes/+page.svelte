@@ -5,11 +5,22 @@
   import Sidebar from '$lib/components/Sidebar.svelte';
   import Editor from '$lib/components/Editor.svelte';
   import Preview from '$lib/components/Preview.svelte';
+  import FocusBar from '$lib/components/FocusBar.svelte';
   import { layout } from '$lib/state/layout.svelte';
+  import { focus } from '$lib/state/focus.svelte';
   import { files } from '$lib/state/files.svelte';
   import { saveFile, saveFileAs } from '$lib/utils/fsa';
 
   function handleKeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape' && focus.active) {
+      focus.exit();
+      return;
+    }
+    if (e.key === 'F11') {
+      e.preventDefault();
+      focus.active ? focus.exit() : focus.enter();
+      return;
+    }
     if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
       e.preventDefault();
       layout.toggleSidebar();
@@ -35,7 +46,7 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="app">
+<div class="app" class:focus-mode={focus.active}>
   <Toolbar />
   <div class="workspace">
     <Pane open={layout.sidebarOpen} onToggle={layout.toggleSidebar} label="Files" side="left" width="180px">
@@ -50,6 +61,10 @@
       <Preview />
     </Pane>
   </div>
+
+  {#if focus.active}
+    <FocusBar />
+  {/if}
 </div>
 
 <style>
@@ -70,5 +85,17 @@
     flex: 1;
     overflow: hidden;
     min-width: 0;
+  }
+
+  .app.focus-mode :global(header.toolbar) {
+    display: none;
+  }
+
+  .app.focus-mode :global(.pane) {
+    display: none;
+  }
+
+  .app.focus-mode .editor-pane {
+    padding-bottom: 32px;
   }
 </style>
