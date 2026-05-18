@@ -86,13 +86,13 @@
     gap: 0.3rem;
     width: 100%;
     text-align: left;
-    padding: 0.25rem 0.4rem;
+    padding: 0.3rem 0.5rem;
     border: none;
     border-radius: 4px;
     background: none;
     cursor: pointer;
     color: var(--text-muted);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     margin-bottom: 0.1rem;
   }
 
@@ -135,14 +135,20 @@
 
   .action-btn {
     flex: 1;
-    font-size: 0.65rem;
-    padding: 0.2rem 0;
+    font-size: 0.7rem;
+    font-weight: 500;
+    padding: 0.25rem 0;
     border: 1px solid var(--border);
     border-radius: 4px;
-    background: var(--bg);
-    color: var(--text-muted);
+    background: var(--bg-surface);
+    color: var(--text);
     cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
   }
 
-  .action-btn:hover { background: var(--bg-surface); }
+  .action-btn:hover {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
 </style>

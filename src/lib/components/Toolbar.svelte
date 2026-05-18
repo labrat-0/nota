@@ -83,10 +83,10 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: var(--toolbar-height);
-    padding: 0 0.8rem;
+    height: 44px;
+    padding: 0 1rem;
     border-bottom: 1px solid var(--border);
-    background: var(--bg);
+    background: var(--bg-subtle);
     flex-shrink: 0;
   }
 
@@ -97,15 +97,17 @@
   }
 
   .logo {
-    font-size: 0.85rem;
+    font-size: 0.9rem;
     font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--text);
+    letter-spacing: -0.03em;
+    color: var(--accent);
   }
 
   .filename {
     font-size: 0.75rem;
     color: var(--text-muted);
+    padding-left: 0.5rem;
+    border-left: 1px solid var(--border);
   }
 
   .filename.dirty {
@@ -114,32 +116,43 @@
   }
 
   .btn-secondary {
-    font-size: 0.72rem;
-    padding: 0.2rem 0.6rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 0.28rem 0.7rem;
     border: 1px solid var(--border);
-    border-radius: 4px;
-    background: var(--bg);
-    color: var(--text-muted);
+    border-radius: 5px;
+    background: var(--bg-surface);
+    color: var(--text);
     cursor: pointer;
-    transition: background 0.15s, color 0.15s;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+    white-space: nowrap;
   }
 
   .btn-secondary:hover {
-    background: var(--bg-surface);
-    color: var(--text);
+    background: var(--accent-bg);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn-secondary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
   }
 
   .btn-icon {
-    background: none;
-    border: none;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 5px;
     cursor: pointer;
     font-size: 0.9rem;
     line-height: 1;
-    padding: 0.2rem;
+    padding: 0.28rem 0.4rem;
+    transition: background 0.12s, border-color 0.12s;
   }
 
   .btn-icon:hover {
-    opacity: 0.7;
+    background: var(--accent-bg);
+    border-color: var(--accent);
   }
 
   .focus-btn {

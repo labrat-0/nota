@@ -64,30 +64,31 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.35rem 0.6rem;
-    border-bottom: 1px solid var(--border-subtle);
+    padding: 0.4rem 0.7rem;
+    border-bottom: 1px solid var(--border);
     flex-shrink: 0;
+    background: var(--bg-subtle);
   }
 
   .pane-label {
-    font-size: 0.6rem;
+    font-size: 0.65rem;
     font-weight: 600;
-    letter-spacing: 0.07em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--text-faint);
+    color: var(--text-muted);
   }
 
   .pane-toggle {
     background: none;
     border: none;
     cursor: pointer;
-    color: var(--text-faint);
-    font-size: 0.65rem;
+    color: var(--text-muted);
+    font-size: 0.7rem;
     padding: 0;
     line-height: 1;
   }
 
-  .pane-toggle:hover { color: var(--text-muted); }
+  .pane-toggle:hover { color: var(--text); }
 
   .pane-body {
     flex: 1;
