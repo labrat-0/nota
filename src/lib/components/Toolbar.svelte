@@ -82,6 +82,13 @@
     }
   }
 
+  function handleWindowClick(e: MouseEvent) {
+    if (!(e.target as HTMLElement).closest('.menu-wrapper')) {
+      showMoreMenu = false;
+      showAccountMenu = false;
+    }
+  }
+
   async function handleDocxImport(e: Event) {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
@@ -95,6 +102,8 @@
     importToastTimer = setTimeout(() => { importToast = null; }, 4000);
   }
 </script>
+
+<svelte:window onclick={handleWindowClick} />
 
 <header class="toolbar">
   <div class="toolbar-left">
