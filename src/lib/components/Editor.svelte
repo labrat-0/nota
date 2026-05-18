@@ -19,6 +19,9 @@
     '.cm-line': { paddingLeft: '0' },
     '.cm-activeLine': { background: 'var(--bg-surface)' },
     '.cm-cursor': { borderLeftColor: 'var(--accent)' },
+    '.cm-gutters': { background: 'var(--bg)', color: 'var(--text-faint)', border: 'none' },
+    '.cm-lineNumbers .cm-gutterElement': { color: 'var(--text-faint)' },
+    '.cm-activeLineGutter': { background: 'var(--bg-surface)', color: 'var(--text-muted)' },
   });
 
   onMount(() => {
