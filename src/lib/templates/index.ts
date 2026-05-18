@@ -785,4 +785,643 @@ src/
 | Product | |
 `,
   },
+
+  // ─── Writing (added) ─────────────────────────────────────────
+  {
+    id: 'cover-letter',
+    name: 'Cover Letter',
+    category: 'writing',
+    icon: '✉️',
+    content: `# Your Name
+
+email@example.com · City, Country · linkedin.com/in/you
+
+[Month DD, YYYY]
+
+---
+
+**[Hiring Manager Name]**
+[Company Name]
+[Company Address]
+
+Dear [Hiring Manager Name],
+
+I am writing to apply for the **[Job Title]** position at **[Company Name]**. [One sentence on where you saw the role and why it caught your attention.]
+
+## Why I'm a Fit
+
+In my current role as [Current Title] at [Current Company], I [specific achievement with a measurable result — e.g. "cut build times 40% by..."]. This directly maps to [a key requirement in the job posting].
+
+I bring:
+
+- **[Skill / strength 1]** — [one-line proof point]
+- **[Skill / strength 2]** — [one-line proof point]
+- **[Skill / strength 3]** — [one-line proof point]
+
+## Why This Company
+
+[Two or three sentences showing you researched the company — a product, value, or recent milestone — and how your goals align with theirs.]
+
+## Closing
+
+I would welcome the chance to discuss how I can contribute to [team or goal]. Thank you for your time and consideration — I look forward to hearing from you.
+
+Sincerely,
+**[Your Name]**
+`,
+  },
+  {
+    id: 'book-chapter',
+    name: 'Book Chapter',
+    category: 'writing',
+    icon: '📖',
+    content: `---
+title: "Chapter Title"
+chapter: 1
+book: "Book Title"
+status: draft
+word_target: 4000
+---
+
+# Chapter 1 — [Chapter Title]
+
+> Optional epigraph or quote that sets the tone.
+
+## Opening Scene
+
+Drop the reader into action or tension. Establish point of view, place, and stakes within the first page.
+
+## Section One
+
+Develop the central thread of this chapter. Each section should move the plot or argument forward.
+
+### Beat
+
+A smaller unit of the section — a single moment, exchange, or idea.
+
+## Section Two
+
+Complication, reversal, or new information. Raise the stakes from the opening.
+
+## Closing Scene
+
+End on a hook, decision, or unresolved question that pulls the reader into the next chapter.
+
+---
+
+## Chapter Notes
+
+- **Purpose:** [What this chapter accomplishes in the larger arc]
+- **POV character:** [Name]
+- **Timeline:** [When this happens]
+- **Open threads:** [What is intentionally left unresolved]
+- **Revision TODO:** [Things to fix in the next pass]
+`,
+  },
+  {
+    id: 'story-outline',
+    name: 'Story Outline',
+    category: 'writing',
+    icon: '📚',
+    content: `# Story Outline: [Working Title]
+
+**Genre:** [genre]
+**POV / Tense:** [first person, past — etc.]
+**Target length:** [novel / novella / short story — word count]
+
+---
+
+## Premise
+
+[One or two sentences: protagonist + goal + obstacle + stakes. The logline.]
+
+## Theme
+
+[The underlying question or idea the story explores.]
+
+---
+
+## Characters
+
+### Protagonist — [Name]
+- **Want:** [external goal]
+- **Need:** [internal lesson / change]
+- **Flaw:** [what holds them back]
+- **Arc:** [who they are at the start → who they become]
+
+### Antagonist — [Name]
+- **Goal:** [what they want, and why it conflicts with the protagonist]
+- **Motivation:** [why it's sympathetic or understandable]
+
+### Supporting Cast
+- **[Name]** — [role in the story]
+- **[Name]** — [role in the story]
+
+---
+
+## Structure (Three Acts)
+
+### Act I — Setup
+- **Hook:** [opening image / situation]
+- **Inciting incident:** [the event that disrupts normal life]
+- **Plot point 1:** [the decision that locks the protagonist into the conflict]
+
+### Act II — Confrontation
+- **Rising action:** [escalating obstacles]
+- **Midpoint:** [a major reversal or revelation]
+- **Low point:** [the all-is-lost moment]
+- **Plot point 2:** [what propels the protagonist into the finale]
+
+### Act III — Resolution
+- **Climax:** [the final confrontation]
+- **Resolution:** [how the conflict ends]
+- **Final image:** [the closing beat that mirrors or contrasts the hook]
+
+---
+
+## Notes
+
+[Loose ideas, scenes to write, research to do, things that don't fit yet.]
+`,
+  },
+
+  // ─── AI / Claude (added) ─────────────────────────────────────
+  {
+    id: 'prompt-library',
+    name: 'Prompt Library',
+    category: 'ai',
+    icon: '📋',
+    content: `# Prompt Library
+
+A reusable collection of prompts. Copy, fill the placeholders, and paste.
+
+---
+
+## Writing
+
+### Summarize
+\`\`\`
+Summarize the text below in [N] bullet points. Keep technical terms intact.
+
+---
+[paste text]
+\`\`\`
+
+### Rewrite for clarity
+\`\`\`
+Rewrite the following to be clearer and more concise. Do not change the meaning or add new claims.
+
+---
+[paste text]
+\`\`\`
+
+---
+
+## Code
+
+### Explain code
+\`\`\`
+Explain what this code does, step by step. Call out any bugs or edge cases.
+
+\\\`\\\`\\\`
+[paste code]
+\\\`\\\`\\\`
+\`\`\`
+
+### Write tests
+\`\`\`
+Write [Vitest / pytest] tests for the function below. Cover the happy path, edge cases, and error handling.
+
+\\\`\\\`\\\`
+[paste function]
+\\\`\\\`\\\`
+\`\`\`
+
+---
+
+## Analysis
+
+### Compare options
+\`\`\`
+Compare [Option A] and [Option B] for [use case]. Output a table with columns: criterion, A, B, winner. End with a one-line recommendation.
+\`\`\`
+
+---
+
+## Meta
+
+### Improve a prompt
+\`\`\`
+Critique the prompt below and rewrite it to be more specific and unambiguous. Explain what you changed and why.
+
+---
+[paste prompt]
+\`\`\`
+
+---
+
+## Usage Notes
+
+- Replace every \`[bracketed]\` placeholder before sending.
+- Keep prompts short — add context only when it changes the output.
+- Version prompts that work well; date them.
+`,
+  },
+  {
+    id: 'eval-rubric',
+    name: 'Eval Rubric',
+    category: 'ai',
+    icon: '📊',
+    content: `# Evaluation Rubric: [Task Name]
+
+Used to score LLM outputs for **[task description]**.
+
+---
+
+## Scoring Scale
+
+| Score | Label | Meaning |
+| ----- | ----- | ------- |
+| 4 | Excellent | Fully correct, nothing to improve |
+| 3 | Good | Correct with minor issues |
+| 2 | Fair | Partially correct, notable gaps |
+| 1 | Poor | Mostly wrong or unusable |
+| 0 | Fail | Off-topic, refused, or harmful |
+
+---
+
+## Criteria
+
+### 1. Accuracy (weight: 40%)
+Are the facts, code, or claims correct?
+- **4:** No errors.
+- **2:** One significant error or several minor ones.
+- **0:** Fundamentally incorrect.
+
+### 2. Completeness (weight: 25%)
+Does the response address every part of the request?
+- **4:** All parts covered.
+- **2:** A required part is missing.
+- **0:** Ignores the core ask.
+
+### 3. Instruction Following (weight: 20%)
+Does it respect format, length, and constraints?
+- **4:** Follows every instruction.
+- **2:** Misses a formatting or length constraint.
+- **0:** Ignores explicit instructions.
+
+### 4. Clarity (weight: 15%)
+Is the output well-structured and easy to use?
+- **4:** Clear and well-organized.
+- **2:** Understandable but disorganized.
+- **0:** Confusing or incoherent.
+
+---
+
+## Scorecard
+
+| Criterion | Weight | Score (0-4) | Weighted |
+| --------- | ------ | ----------- | -------- |
+| Accuracy | 0.40 | | |
+| Completeness | 0.25 | | |
+| Instruction Following | 0.20 | | |
+| Clarity | 0.15 | | |
+| **Total** | **1.00** | | **/4** |
+
+**Pass threshold:** weighted total ≥ 3.0
+
+---
+
+## Reviewer Notes
+
+- **Strengths:**
+- **Failures:**
+- **Suggested fix to prompt or model:**
+`,
+  },
+
+  // ─── GitHub (added) ──────────────────────────────────────────
+  {
+    id: 'issue-template',
+    name: 'Issue Template',
+    category: 'github',
+    icon: '🐛',
+    content: `---
+name: Bug Report
+about: Report something that isn't working as expected
+title: "[Bug] "
+labels: bug
+assignees: ''
+---
+
+## Describe the Bug
+A clear and concise description of what the bug is.
+
+## Steps to Reproduce
+1. Go to '...'
+2. Click on '...'
+3. Scroll to '...'
+4. See error
+
+## Expected Behavior
+What you expected to happen.
+
+## Actual Behavior
+What actually happened. Include error messages.
+
+## Screenshots / Logs
+\`\`\`
+[paste relevant logs here]
+\`\`\`
+
+## Environment
+| Field | Value |
+| ----- | ----- |
+| OS | [e.g. macOS 14.4] |
+| Browser / Runtime | [e.g. Chrome 124, Node 22] |
+| App version | [e.g. 1.2.0] |
+
+## Additional Context
+Anything else relevant — recent changes, frequency, workarounds.
+
+## Checklist
+- [ ] I searched existing issues for duplicates
+- [ ] I can reproduce this consistently
+- [ ] I included version and environment details
+`,
+  },
+  {
+    id: 'security-md',
+    name: 'SECURITY.md',
+    category: 'github',
+    icon: '🔒',
+    content: `# Security Policy
+
+## Supported Versions
+
+Security updates are provided for the following versions:
+
+| Version | Supported |
+| ------- | --------- |
+| 2.x | ✅ |
+| 1.x | ✅ (critical fixes only) |
+| < 1.0 | ❌ |
+
+## Reporting a Vulnerability
+
+**Do not open a public issue for security vulnerabilities.**
+
+Report them privately:
+
+- **Email:** security@example.com
+- **Or:** use [GitHub private vulnerability reporting](../../security/advisories/new)
+
+Please include:
+
+- A description of the vulnerability and its impact
+- Steps to reproduce or a proof of concept
+- Affected version(s)
+- Any suggested remediation
+
+## What to Expect
+
+| Stage | Timeline |
+| ----- | -------- |
+| Acknowledgement of report | within 48 hours |
+| Initial assessment | within 5 business days |
+| Fix and disclosure | depends on severity, typically 30–90 days |
+
+We will keep you informed throughout the process and credit you in the advisory unless you prefer to remain anonymous.
+
+## Disclosure Policy
+
+We follow coordinated disclosure. Please give us a reasonable window to release a fix before any public disclosure.
+
+## Scope
+
+This policy covers the code in this repository. Third-party dependencies should be reported to their respective maintainers.
+`,
+  },
+  {
+    id: 'code-of-conduct',
+    name: 'CODE_OF_CONDUCT.md',
+    category: 'github',
+    icon: '📜',
+    content: `# Contributor Code of Conduct
+
+## Our Pledge
+
+We as members, contributors, and leaders pledge to make participation in our community a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, socio-economic status, nationality, personal appearance, race, religion, or sexual identity and orientation.
+
+## Our Standards
+
+Examples of behavior that contributes to a positive environment:
+
+- Demonstrating empathy and kindness toward others
+- Being respectful of differing opinions and experiences
+- Giving and gracefully accepting constructive feedback
+- Accepting responsibility and apologizing to those affected by our mistakes
+- Focusing on what is best for the community
+
+Examples of unacceptable behavior:
+
+- Sexualized language or imagery, and unwelcome sexual attention
+- Trolling, insulting or derogatory comments, and personal or political attacks
+- Public or private harassment
+- Publishing others' private information without explicit permission
+- Other conduct which could reasonably be considered inappropriate in a professional setting
+
+## Enforcement Responsibilities
+
+Community leaders are responsible for clarifying and enforcing these standards and will take appropriate, fair corrective action in response to any behavior they deem inappropriate, threatening, offensive, or harmful.
+
+## Scope
+
+This Code of Conduct applies within all community spaces and when an individual is officially representing the community in public spaces.
+
+## Enforcement
+
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders at **conduct@example.com**. All complaints will be reviewed and investigated promptly and fairly.
+
+## Enforcement Guidelines
+
+| Level | Impact | Consequence |
+| ----- | ------ | ----------- |
+| 1. Correction | Inappropriate language | Private written warning |
+| 2. Warning | A single incident or series | Warning; no interaction for a set period |
+| 3. Temporary Ban | Serious or sustained violation | Temporary ban from the community |
+| 4. Permanent Ban | Pattern of violation or harassment | Permanent ban |
+
+## Attribution
+
+This Code of Conduct is adapted from the [Contributor Covenant](https://www.contributor-covenant.org), version 2.1.
+`,
+  },
+
+  // ─── Dev (added) ─────────────────────────────────────────────
+  {
+    id: 'runbook',
+    name: 'Runbook',
+    category: 'dev',
+    icon: '📕',
+    content: `# Runbook: [Service Name]
+
+**Owner:** [team]
+**On-call:** [rotation / PagerDuty link]
+**Last reviewed:** YYYY-MM-DD
+
+---
+
+## Service Overview
+
+[What this service does, in 2-3 sentences. Who depends on it.]
+
+| Field | Value |
+| ----- | ----- |
+| Repository | [link] |
+| Dashboards | [link] |
+| Logs | [link] |
+| Runtime | [e.g. Kubernetes, ECS, VM] |
+| Dependencies | [databases, queues, upstream services] |
+
+## Health Checks
+
+- **Liveness:** \`GET /healthz\` → expect \`200\`
+- **Key metrics:** request rate, p99 latency, error rate, queue depth
+- **Alert thresholds:** [what triggers a page]
+
+---
+
+## Common Procedures
+
+### Restart the service
+\`\`\`bash
+# describe the exact command
+kubectl rollout restart deployment/[name] -n [namespace]
+\`\`\`
+
+### Deploy / rollback
+\`\`\`bash
+# deploy
+[command]
+# rollback to previous version
+[command]
+\`\`\`
+
+### Scale up under load
+\`\`\`bash
+[command]
+\`\`\`
+
+### Clear a stuck queue
+[steps]
+
+---
+
+## Troubleshooting
+
+| Symptom | Likely Cause | Action |
+| ------- | ------------ | ------ |
+| High latency | DB connection pool exhausted | [action] |
+| 5xx spike | Upstream dependency down | [action] |
+| Memory growth | [cause] | [action] |
+
+---
+
+## Escalation
+
+| Level | Contact | When |
+| ----- | ------- | ---- |
+| L1 | On-call engineer | First responder |
+| L2 | [team lead] | Unresolved after 30 min |
+| L3 | [service owner / vendor] | Data loss or extended outage |
+
+**Incident channel:** [#incident-slack-channel]
+`,
+  },
+  {
+    id: 'postmortem',
+    name: 'Postmortem',
+    category: 'dev',
+    icon: '🔥',
+    content: `# Incident Postmortem: [Short Title]
+
+**Date of incident:** YYYY-MM-DD
+**Authors:** [names]
+**Status:** Draft | Reviewed | Final
+**Severity:** SEV1 | SEV2 | SEV3
+
+---
+
+## Summary
+
+[2-4 sentences: what happened, who was affected, and for how long. Written so a non-technical reader understands.]
+
+## Impact
+
+- **Users affected:** [number / percentage]
+- **Duration:** [start time → end time, total]
+- **Services affected:** [list]
+- **Business impact:** [revenue, SLA breach, support load]
+
+---
+
+## Timeline
+
+All times in [timezone].
+
+| Time | Event |
+| ---- | ----- |
+| HH:MM | [Trigger / first symptom] |
+| HH:MM | Alert fired / incident declared |
+| HH:MM | [Investigation step] |
+| HH:MM | Root cause identified |
+| HH:MM | Mitigation applied |
+| HH:MM | Service fully restored |
+
+---
+
+## Root Cause
+
+[The actual underlying cause — not just the symptom. Explain the chain of events. What changed, what assumption broke.]
+
+## Detection
+
+How was this detected? Did monitoring catch it, or did a user report it? How long until detection?
+
+## Resolution
+
+What action restored service? Was it a fix, a rollback, or a workaround?
+
+---
+
+## What Went Well
+
+- [Something that helped — good alerting, fast response, etc.]
+
+## What Went Wrong
+
+- [A gap — slow detection, missing runbook, etc.]
+
+## Where We Got Lucky
+
+- [Something that could have been worse]
+
+---
+
+## Action Items
+
+| Action | Owner | Priority | Due | Status |
+| ------ | ----- | -------- | --- | ------ |
+| [Preventive fix] | | P1 | | Open |
+| [Monitoring improvement] | | P2 | | Open |
+| [Runbook / docs update] | | P3 | | Open |
+
+---
+
+## Lessons Learned
+
+[The durable takeaway. What does the team now know that it didn't before? This is blameless — focus on systems, not people.]
+`,
+  },
 ];
