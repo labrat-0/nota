@@ -8,6 +8,8 @@ export interface FileEntry {
   dirty: boolean;
 }
 
+const STORAGE_KEY = 'nota-files'
+
 const initialFile: FileEntry = {
   id: nanoid(),
   name: 'untitled.md',
@@ -16,10 +18,29 @@ const initialFile: FileEntry = {
   dirty: false,
 };
 
-const _files = $state<{ list: FileEntry[]; activeId: string }>({
-  list: [initialFile],
-  activeId: initialFile.id,
-});
+function loadFromStorage(): { list: FileEntry[]; activeId: string } {
+  if (typeof localStorage === 'undefined') return { list: [initialFile], activeId: initialFile.id }
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return { list: [initialFile], activeId: initialFile.id }
+    const parsed = JSON.parse(raw) as { list: Omit<FileEntry, 'handle'>[]; activeId: string }
+    const list = parsed.list.map(f => ({ ...f, handle: null }))
+    return { list, activeId: parsed.activeId }
+  } catch {
+    return { list: [initialFile], activeId: initialFile.id }
+  }
+}
+
+const _files = $state<{ list: FileEntry[]; activeId: string }>(loadFromStorage());
+
+function persist() {
+  if (typeof localStorage === 'undefined') return
+  const serializable = {
+    list: _files.list.map(({ handle: _h, ...rest }) => rest),
+    activeId: _files.activeId,
+  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable))
+}
 
 export const files = {
   get list() { return _files.list; },
@@ -32,36 +53,38 @@ export const files = {
     const f: FileEntry = { id: nanoid(), name: 'untitled.md', content: '', handle: null, dirty: false };
     _files.list.push(f);
     _files.activeId = f.id;
+    persist();
   },
 
   setActive(id: string) {
-    if (_files.list.some(f => f.id === id)) _files.activeId = id;
+    if (_files.list.some(f => f.id === id)) { _files.activeId = id; persist(); }
   },
 
   updateContent(content: string) {
     const f = _files.list.find(f => f.id === _files.activeId);
-    if (f) { f.content = content; f.dirty = true; }
+    if (f) { f.content = content; f.dirty = true; persist(); }
   },
 
   addFile(entry: Omit<FileEntry, 'id'>) {
     const f = { ...entry, id: nanoid() };
     _files.list.push(f);
     _files.activeId = f.id;
+    persist();
     return f.id;
   },
 
   setHandle(id: string, handle: FileSystemFileHandle) {
     const f = _files.list.find(f => f.id === id);
-    if (f) { f.handle = handle; f.dirty = false; }
+    if (f) { f.handle = handle; f.dirty = false; persist(); }
   },
 
   markClean(id: string) {
     const f = _files.list.find(f => f.id === id);
-    if (f) f.dirty = false;
+    if (f) { f.dirty = false; persist(); }
   },
 
   renameFile(id: string, name: string) {
     const f = _files.list.find(f => f.id === id);
-    if (f) f.name = name;
+    if (f) { f.name = name; persist(); }
   },
 };
