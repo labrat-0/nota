@@ -90,6 +90,35 @@ export const files = {
     if (f) { f.name = name; persist(); }
   },
 
+  deleteFile(id: string) {
+    const index = _files.list.findIndex(f => f.id === id);
+    if (index === -1) return;
+
+    // If deleting active file, switch to next or first
+    if (_files.activeId === id) {
+      const nextIndex = index < _files.list.length - 1 ? index + 1 : Math.max(0, index - 1);
+      _files.activeId = _files.list[nextIndex]?.id ?? '';
+    }
+
+    _files.list.splice(index, 1);
+
+    // If no files left, create new untitled
+    if (_files.list.length === 0) {
+      const newFile: FileEntry = {
+        id: nanoid(),
+        name: 'untitled.md',
+        content: '',
+        handle: null,
+        dirty: false,
+        updatedAt: Date.now()
+      };
+      _files.list.push(newFile);
+      _files.activeId = newFile.id;
+    }
+
+    persist();
+  },
+
   replaceAll(entries: Omit<FileEntry, 'id'>[]) {
     const newList = entries.map(e => ({ ...e, id: nanoid() }))
     _files.list.length = 0
