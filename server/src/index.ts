@@ -2,9 +2,14 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { Database } from 'bun:sqlite'
 import type { AppVariables } from './types'
+import { authRoutes } from './routes/auth'
+import { meRoutes } from './routes/me'
 
 export function createApp(db: Database): Hono<{ Variables: AppVariables }> {
   const FRONTEND_URL = process.env.FRONTEND_URL ?? 'http://localhost:5173'
+  const API_URL = process.env.API_URL ?? 'http://localhost:3000'
+  const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID ?? ''
+  const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET ?? ''
 
   const app = new Hono<{ Variables: AppVariables }>()
 
@@ -20,6 +25,8 @@ export function createApp(db: Database): Hono<{ Variables: AppVariables }> {
   })
 
   app.get('/health', (c) => c.text('OK'))
+  app.route('/auth', authRoutes({ GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, FRONTEND_URL, API_URL }))
+  app.route('/me', meRoutes())
 
   return app
 }
