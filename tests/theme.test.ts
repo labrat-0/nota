@@ -1,6 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 describe('theme state', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
   it('defaults to light', async () => {
     const { theme } = await import('$lib/state/theme.svelte');
     expect(theme.dark).toBe(false);
