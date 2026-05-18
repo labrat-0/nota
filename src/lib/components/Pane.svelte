@@ -7,17 +7,57 @@
     label: string;
     side?: 'left' | 'right';
     width?: string;
+    resizable?: boolean;
     children: Snippet;
     header?: Snippet;
   }
 
-  let { open, onToggle, label, side = 'left', width = '180px', children, header }: Props = $props();
+  let { open, onToggle, label, side = 'left', width = '180px', resizable = false, children, header }: Props = $props();
+
+  const STORAGE_KEY = `nota-pane-w-${label}`;
+
+  let paneEl: HTMLDivElement;
+  let customWidth = $state<string | null>(null);
+  let dragging = $state(false);
+
+  $effect(() => {
+    if (resizable && typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) customWidth = saved;
+    }
+  });
+
+  function startResize(e: PointerEvent) {
+    e.preventDefault();
+    dragging = true;
+    const startX = e.clientX;
+    const startW = paneEl.getBoundingClientRect().width;
+
+    function onMove(ev: PointerEvent) {
+      const delta = ev.clientX - startX;
+      const raw = side === 'left' ? startW + delta : startW - delta;
+      const clamped = Math.max(140, Math.min(window.innerWidth * 0.7, raw));
+      customWidth = `${clamped}px`;
+    }
+    function onUp() {
+      dragging = false;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (customWidth && typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, customWidth);
+      }
+    }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
 </script>
 
 <div
   class="pane"
   class:closed={!open}
-  style:--pane-width={width}
+  class:dragging
+  bind:this={paneEl}
+  style:--pane-width={customWidth ?? width}
   style:border-right={side === 'left' ? '1px solid var(--border)' : 'none'}
   style:border-left={side === 'right' ? '1px solid var(--border)' : 'none'}
 >
@@ -31,6 +71,17 @@
     <div class="pane-body">
       {@render children()}
     </div>
+    {#if resizable}
+      <div
+        class="resize-handle"
+        class:right={side === 'left'}
+        class:left={side === 'right'}
+        onpointerdown={startResize}
+        role="separator"
+        aria-label="Resize {label} pane"
+        aria-orientation="vertical"
+      ></div>
+    {/if}
   {:else}
     <button
       class="pane-strip"
@@ -46,6 +97,7 @@
 
 <style>
   .pane {
+    position: relative;
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -53,6 +105,11 @@
     flex-shrink: 0;
     background: var(--bg-subtle);
     transition: width 0.15s ease;
+  }
+
+  .pane.dragging {
+    transition: none;
+    user-select: none;
   }
 
   .pane.closed {
@@ -93,6 +150,24 @@
   .pane-body {
     flex: 1;
     overflow: auto;
+  }
+
+  .resize-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    cursor: col-resize;
+    z-index: 5;
+  }
+
+  .resize-handle.right { right: -3px; }
+  .resize-handle.left { left: -3px; }
+
+  .resize-handle:hover,
+  .pane.dragging .resize-handle {
+    background: var(--accent);
+    opacity: 0.4;
   }
 
   .pane-strip {
