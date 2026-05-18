@@ -1,0 +1,95 @@
+<!-- src/lib/components/Sidebar.svelte -->
+<script lang="ts">
+  import { files } from '$lib/state/files.svelte';
+  import { openFile } from '$lib/utils/fsa';
+
+  async function handleOpen() {
+    const result = await openFile();
+    if (!result) return;
+    files.addFile({ name: result.name, content: result.content, handle: result.handle, dirty: false });
+  }
+</script>
+
+<div class="sidebar">
+  <div class="file-list">
+    {#each files.list as file (file.id)}
+      <button
+        class="file-item"
+        class:active={file.id === files.activeId}
+        onclick={() => files.setActive(file.id)}
+      >
+        <span class="file-icon">📄</span>
+        <span class="file-name">{file.name}</span>
+        {#if file.dirty}<span class="dirty-dot">•</span>{/if}
+      </button>
+    {/each}
+  </div>
+
+  <div class="sidebar-actions">
+    <button class="action-btn" onclick={() => files.newFile()}>+ New</button>
+    <button class="action-btn" onclick={handleOpen}>Open…</button>
+  </div>
+</div>
+
+<style>
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .file-list { flex: 1; overflow-y: auto; padding: 0.4rem; }
+
+  .file-item {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    width: 100%;
+    text-align: left;
+    padding: 0.25rem 0.4rem;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    margin-bottom: 0.1rem;
+  }
+
+  .file-item:hover { background: var(--bg-surface); }
+
+  .file-item.active {
+    background: var(--accent-bg);
+    color: var(--accent);
+    border-left: 2px solid var(--accent);
+  }
+
+  .file-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dirty-dot { color: var(--accent); font-weight: bold; }
+
+  .sidebar-actions {
+    display: flex;
+    gap: 0.4rem;
+    padding: 0.5rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .action-btn {
+    flex: 1;
+    font-size: 0.65rem;
+    padding: 0.2rem 0;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .action-btn:hover { background: var(--bg-surface); }
+</style>
