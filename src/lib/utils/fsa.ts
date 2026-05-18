@@ -2,18 +2,34 @@ export function isFsaSupported(): boolean {
   return typeof window !== 'undefined' && 'showOpenFilePicker' in window;
 }
 
-export async function openFile(): Promise<{ name: string; content: string; handle: FileSystemFileHandle } | null> {
-  if (!isFsaSupported()) return null;
-  try {
-    const [handle] = await (window as any).showOpenFilePicker({
-      types: [{ description: 'Markdown', accept: { 'text/markdown': ['.md', '.markdown'] } }],
-    });
-    const content = await readFile(handle);
-    return { name: handle.name, content, handle };
-  } catch (e: any) {
-    if (e?.name === 'AbortError') return null;
-    throw e;
+export async function openFile(): Promise<{ name: string; content: string; handle: FileSystemFileHandle | null } | null> {
+  if (isFsaSupported()) {
+    try {
+      const [handle] = await (window as any).showOpenFilePicker({
+        types: [{ description: 'Markdown', accept: { 'text/markdown': ['.md', '.markdown'] } }],
+      });
+      const content = await readFile(handle);
+      return { name: handle.name, content, handle };
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return null;
+      throw e;
+    }
   }
+  // Fallback for browsers without File System Access API (Firefox, Safari)
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.md,.markdown,text/markdown';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) {
+        resolve(null);
+        return;
+      }
+      resolve({ name: file.name, content: await file.text(), handle: null });
+    };
+    input.click();
+  });
 }
 
 export async function readFile(handle: FileSystemFileHandle): Promise<string> {
