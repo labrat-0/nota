@@ -3,7 +3,7 @@
   import { files } from '$lib/state/files.svelte';
   import { auth } from '$lib/state/auth.svelte';
   import { aiconfig } from '$lib/state/aiconfig.svelte';
-  import { generateFromTemplate, AIError } from '$lib/utils/ai';
+  import { generateFromTemplate, generateDocument, AIError } from '$lib/utils/ai';
 
   interface Props {
     onClose: () => void;
@@ -11,11 +11,14 @@
 
   let { onClose }: Props = $props();
 
-  let activeCategory = $state<TemplateCategory>('writing');
+  // Top-level view: landing → scratch generation or template browser.
+  type View = 'home' | 'scratch' | 'templates';
+  let view = $state<View>('home');
 
+  let activeCategory = $state<TemplateCategory>('writing');
   const filtered = $derived(templates.filter(t => t.category === activeCategory));
 
-  // Two-step flow: when a template is picked, show the AI prompt step.
+  // When a template is picked (within the 'templates' view), show its AI step.
   let selected = $state<Template | null>(null);
   let prompt = $state('');
 
@@ -33,18 +36,31 @@
         : 'ready',
   );
 
-  function pick(tpl: Template) {
-    selected = tpl;
+  function resetAI() {
     prompt = '';
     aiState = 'idle';
     aiError = null;
   }
 
-  function back() {
+  function goHome() {
+    view = 'home';
     selected = null;
-    prompt = '';
-    aiState = 'idle';
-    aiError = null;
+    resetAI();
+  }
+
+  function pick(tpl: Template) {
+    selected = tpl;
+    resetAI();
+  }
+
+  function backToGrid() {
+    selected = null;
+    resetAI();
+  }
+
+  function docName(p: string): string {
+    const clean = p.trim().split(/\s+/).slice(0, 6).join(' ').replace(/[^\w\s-]/g, '').trim();
+    return clean || 'Untitled';
   }
 
   function apply(content: string, name: string) {
@@ -52,10 +68,9 @@
     onClose();
   }
 
+  // AI fill for a selected template.
   async function generate() {
-    if (!selected || !prompt.trim() || aiState === 'loading') return;
-    if (aiGate !== 'ready') return;
-
+    if (!selected || !prompt.trim() || aiState === 'loading' || aiGate !== 'ready') return;
     aiState = 'loading';
     aiError = null;
     try {
@@ -67,18 +82,93 @@
       aiError = err instanceof AIError ? err.message : 'AI generation failed';
     }
   }
+
+  // AI generation from scratch — no template scaffold.
+  async function generateScratch() {
+    if (!prompt.trim() || aiState === 'loading' || aiGate !== 'ready') return;
+    aiState = 'loading';
+    aiError = null;
+    try {
+      const content = await generateDocument(prompt.trim());
+      files.addFile({ name: docName(prompt) + '.md', content, handle: null, dirty: true });
+      onClose();
+    } catch (err) {
+      aiState = 'error';
+      aiError = err instanceof AIError ? err.message : 'AI generation failed';
+    }
+  }
+
+  const title = $derived(
+    view === 'scratch'
+      ? 'Generate from scratch'
+      : selected
+        ? 'Use Template'
+        : view === 'templates'
+          ? 'Templates'
+          : 'AI',
+  );
 </script>
 
 <div class="overlay" role="dialog" aria-modal="true">
   <div class="modal">
     <div class="modal-header">
-      <span class="modal-title">
-        {#if selected}Use Template{:else}Templates{/if}
-      </span>
+      <span class="modal-title">{title}</span>
       <button class="close-btn" onclick={onClose} aria-label="Close">✕</button>
     </div>
 
-    {#if !selected}
+    {#if view === 'home'}
+      <div class="home-grid">
+        <button class="home-card" onclick={() => { view = 'scratch'; resetAI(); }}>
+          <span class="home-icon">✨</span>
+          <span class="home-name">Generate from scratch</span>
+          <span class="home-desc">Describe a document, let AI write it</span>
+        </button>
+        <button class="home-card" onclick={() => { view = 'templates'; }}>
+          <span class="home-icon">📄</span>
+          <span class="home-name">Browse templates</span>
+          <span class="home-desc">Start from a template, blank or AI-filled</span>
+        </button>
+      </div>
+    {:else if view === 'scratch'}
+      <div class="ai-step">
+        <button class="back-btn" onclick={goHome}>← Back</button>
+
+        <textarea
+          class="ai-prompt"
+          bind:value={prompt}
+          rows="4"
+          placeholder="Describe the document you want… (e.g. a project README for a Rust CLI tool)"
+          disabled={aiState === 'loading'}
+        ></textarea>
+
+        {#if aiGate === 'signed-out'}
+          <p class="ai-notice">
+            <a href={auth.signInUrl} class="ai-link">Sign in with GitHub</a> to use AI
+          </p>
+        {:else if aiGate === 'not-configured'}
+          <p class="ai-notice">Set up an AI provider in Settings</p>
+        {/if}
+        {#if aiError}
+          <p class="ai-error-msg">{aiError}</p>
+        {/if}
+
+        <div class="ai-actions">
+          <button
+            class="btn-ai"
+            onclick={generateScratch}
+            disabled={aiGate !== 'ready' || !prompt.trim() || aiState === 'loading'}
+          >
+            {#if aiState === 'loading'}
+              <span class="spinner" aria-hidden="true"></span> Generating…
+            {:else}
+              Generate with AI
+            {/if}
+          </button>
+        </div>
+      </div>
+    {:else if !selected}
+      <button class="back-btn back-pad" onclick={goHome}>← Back</button>
+
       <div class="tab-bar" role="tablist">
         {#each CATEGORIES as cat (cat.id)}
           <button
@@ -104,7 +194,7 @@
       </div>
     {:else}
       <div class="ai-step">
-        <button class="back-btn" onclick={back}>← Back</button>
+        <button class="back-btn" onclick={backToGrid}>← Back</button>
 
         <div class="selected-head">
           <span class="selected-icon">{selected.icon}</span>
@@ -206,6 +296,48 @@
 
   .close-btn:hover { background: var(--bg-surface); color: var(--text); }
 
+  .home-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.6rem;
+    padding: 1rem;
+  }
+
+  .home-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 1.4rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-subtle);
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+    text-align: center;
+  }
+
+  .home-card:hover {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+  }
+
+  .home-icon { font-size: 1.7rem; }
+
+  .home-name {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .home-card:hover .home-name { color: var(--accent); }
+
+  .home-desc {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    line-height: 1.3;
+  }
+
   .tab-bar {
     display: flex;
     border-bottom: 1px solid var(--border);
@@ -299,6 +431,8 @@
   }
 
   .back-btn:hover { color: var(--accent); }
+
+  .back-pad { margin: 0.7rem 0 0 1rem; }
 
   .selected-head {
     display: flex;

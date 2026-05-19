@@ -5,13 +5,13 @@
   import { auth } from '$lib/state/auth.svelte';
   import { convertDocxToMarkdown } from '$lib/utils/docx';
   import { exportToFormat, type ExportFormat, ExportError } from '$lib/utils/export';
-  import TemplateModal from '$lib/components/TemplateModal.svelte';
+  import AIModal from '$lib/components/AIModal.svelte';
   import TableEditor from '$lib/components/TableEditor.svelte';
   import SettingsModal from '$lib/components/SettingsModal.svelte';
   import { syncNotes, SyncError } from '$lib/utils/sync';
 
   let fileInput: HTMLInputElement;
-  let showTemplates = $state(false);
+  let showAI = $state(false);
   let showTableEditor = $state(false);
   let showMoreMenu = $state(false);
   let showExportMenu = $state(false);
@@ -172,6 +172,18 @@
       </svg>
     </button>
 
+    <button
+      class="btn-secondary ai-btn"
+      onclick={() => { showAI = true; }}
+      title="AI — generate a document"
+      aria-label="AI document generator"
+    >
+      <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+        <path d="M12 2l1.9 5.6L19.5 9.5 13.9 11.4 12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.95 2.8L22.75 17.75 19.95 18.7 19 21.5l-.95-2.8L15.25 17.75 18.05 16.8z"/>
+      </svg>
+      AI
+    </button>
+
     <div class="menu-wrapper">
       <button
         class="btn-secondary"
@@ -211,7 +223,6 @@
       </button>
       {#if showMoreMenu}
         <div class="menu-dropdown" role="menu">
-          <button onclick={() => { showTemplates = true; showMoreMenu = false; }} class="menu-option">Templates</button>
           <button
             onclick={() => { showTableEditor = true; showMoreMenu = false; }}
             class="menu-option"
@@ -298,8 +309,8 @@
   <SettingsModal onClose={() => showSettings = false} />
 {/if}
 
-{#if showTemplates}
-  <TemplateModal onClose={() => showTemplates = false} />
+{#if showAI}
+  <AIModal onClose={() => showAI = false} />
 {/if}
 
 {#if showTableEditor}
@@ -401,10 +412,14 @@
     display: block;
   }
 
-  .sync-btn {
+  .sync-btn, .ai-btn {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
+  }
+
+  .ai-btn svg {
+    display: block;
   }
 
   .auth-error {
