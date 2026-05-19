@@ -9,7 +9,6 @@
   import TableEditor from '$lib/components/TableEditor.svelte';
   import SettingsModal from '$lib/components/SettingsModal.svelte';
   import { syncNotes, SyncError } from '$lib/utils/sync';
-  import { getCredits } from '$lib/utils/ai';
 
   let fileInput: HTMLInputElement;
   let showTemplates = $state(false);
@@ -26,23 +25,10 @@
   let syncState = $state<SyncState>('idle')
   let syncError = $state<string | null>(null)
 
-  let credits = $state<{ plan: string; credits: number } | null>(null)
-
-  async function loadCredits() {
-    if (!auth.user) return
-    try {
-      const c = await getCredits()
-      credits = { plan: c.plan, credits: c.credits }
-    } catch {
-      credits = null
-    }
-  }
-
   function toggleAccountMenu() {
     showAccountMenu = !showAccountMenu
     showMoreMenu = false
     showExportMenu = false
-    if (showAccountMenu) loadCredits()
   }
 
   async function handleSync() {
@@ -272,13 +258,11 @@
               {/if}
               <span class="account-login">{auth.user.login}</span>
             </div>
-            {#if credits}
-              <div class="menu-divider"></div>
-              <span class="menu-credits">
-                AI credits: {credits.credits}
-                <span class="menu-plan">{credits.plan}</span>
-              </span>
-            {/if}
+            <div class="menu-divider"></div>
+            <span class="menu-credits">
+              Plan
+              <span class="menu-plan">{auth.user.plan === 'pro' ? 'Pro' : 'Free'}</span>
+            </span>
             <div class="menu-divider"></div>
             <button onclick={() => { showSettings = true; showAccountMenu = false; }} class="menu-option">Settings</button>
             {#if !auth.user.has_repo_scope}

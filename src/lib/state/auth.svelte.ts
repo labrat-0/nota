@@ -7,6 +7,7 @@ interface AuthUser {
   login: string
   avatar_url: string | null
   has_repo_scope: boolean
+  plan: 'free' | 'pro'
 }
 
 const _auth = $state<{ user: AuthUser | null; loading: boolean; error: string | null }>({
@@ -52,7 +53,8 @@ export const auth = {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (res.ok) {
-        _auth.user = await res.json() as AuthUser
+        const user = await res.json() as Partial<AuthUser>
+        _auth.user = { ...user, plan: user.plan ?? 'free' } as AuthUser
       } else if (res.status === 401) {
         this.logout()
       }
