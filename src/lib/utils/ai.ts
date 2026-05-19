@@ -53,14 +53,20 @@ export const PROVIDERS: Record<AIProvider, ProviderInfo> = {
   },
 };
 
-const SYSTEM_PROMPT =
+const SYSTEM_TEMPLATE =
   "You are a markdown document generator. You will be given a markdown template and " +
   "a description of what the user wants. Fill in the template into a complete, " +
   "well-written markdown document that matches the user's request. Output ONLY the " +
   "resulting markdown — no preamble, no explanation, and do not wrap the output in a " +
   "code fence.";
 
-function buildUserMessage(template: string, prompt: string): string {
+const SYSTEM_SCRATCH =
+  "You are a markdown document generator. You will be given a description of what " +
+  "the user wants. Produce a complete, well-written markdown document that matches " +
+  "the request. Output ONLY the resulting markdown — no preamble, no explanation, " +
+  "and do not wrap the output in a code fence.";
+
+function buildTemplateMessage(template: string, prompt: string): string {
   return `Template:\n\n${template}\n\n---\n\nRequest: ${prompt}`;
 }
 
@@ -71,12 +77,11 @@ function mapStatusError(status: number): string {
 }
 
 async function callAnthropic(
-  info: ProviderInfo,
   baseUrl: string,
   apiKey: string,
   model: string,
-  template: string,
-  prompt: string,
+  system: string,
+  userMessage: string,
 ): Promise<string> {
   let res: Response;
   try {
@@ -91,8 +96,8 @@ async function callAnthropic(
       body: JSON.stringify({
         model,
         max_tokens: 4096,
-        system: SYSTEM_PROMPT,
-        messages: [{ role: 'user', content: buildUserMessage(template, prompt) }],
+        system,
+        messages: [{ role: 'user', content: userMessage }],
       }),
     });
   } catch {
@@ -116,8 +121,8 @@ async function callOpenAICompat(
   baseUrl: string,
   apiKey: string,
   model: string,
-  template: string,
-  prompt: string,
+  system: string,
+  userMessage: string,
 ): Promise<string> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${apiKey}`,
@@ -137,8 +142,8 @@ async function callOpenAICompat(
         model,
         max_tokens: 4096,
         messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: buildUserMessage(template, prompt) },
+          { role: 'system', content: system },
+          { role: 'user', content: userMessage },
         ],
       }),
     });
@@ -158,7 +163,7 @@ async function callOpenAICompat(
   return text;
 }
 
-export async function generateFromTemplate(template: string, prompt: string): Promise<string> {
+async function runGeneration(system: string, userMessage: string): Promise<string> {
   const provider = aiconfig.provider;
   const apiKey = aiconfig.apiKey;
   const model = aiconfig.model;
@@ -172,7 +177,15 @@ export async function generateFromTemplate(template: string, prompt: string): Pr
   if (!baseUrl) throw new AIError('No base URL configured for the custom provider.');
 
   if (info.shape === 'anthropic') {
-    return callAnthropic(info, baseUrl, apiKey, model, template, prompt);
+    return callAnthropic(baseUrl, apiKey, model, system, userMessage);
   }
-  return callOpenAICompat(provider, baseUrl, apiKey, model, template, prompt);
+  return callOpenAICompat(provider, baseUrl, apiKey, model, system, userMessage);
+}
+
+export async function generateFromTemplate(template: string, prompt: string): Promise<string> {
+  return runGeneration(SYSTEM_TEMPLATE, buildTemplateMessage(template, prompt));
+}
+
+export async function generateDocument(prompt: string): Promise<string> {
+  return runGeneration(SYSTEM_SCRATCH, prompt);
 }
