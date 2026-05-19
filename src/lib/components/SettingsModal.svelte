@@ -1,6 +1,8 @@
 <script lang="ts">
   import { theme } from '$lib/state/theme.svelte';
   import { focus } from '$lib/state/focus.svelte';
+  import { aiconfig, type AIProvider } from '$lib/state/aiconfig.svelte';
+  import { PROVIDERS } from '$lib/utils/ai';
 
   interface Props {
     onClose: () => void;
@@ -19,6 +21,49 @@
   function handleGoalInput(e: Event) {
     const value = Number((e.currentTarget as HTMLInputElement).value);
     focus.setGoal(Number.isFinite(value) && value >= 0 ? value : 0);
+  }
+
+  // --- AI provider settings (local draft, saved explicitly) ---
+  const PROVIDER_ORDER: AIProvider[] = ['anthropic', 'openrouter', 'openai', 'custom'];
+
+  let draftProvider = $state<AIProvider>(aiconfig.provider);
+  let draftKey = $state(aiconfig.apiKey);
+  let draftModel = $state(aiconfig.model || PROVIDERS[aiconfig.provider].defaultModel);
+  let draftBaseUrl = $state(aiconfig.baseUrl);
+  let aiSaved = $state(false);
+
+  const providerInfo = $derived(PROVIDERS[draftProvider]);
+  const savedKeyMask = $derived(
+    aiconfig.apiKey
+      ? `${aiconfig.apiKey.slice(0, 3)}…${aiconfig.apiKey.slice(-4)}`
+      : null,
+  );
+
+  function handleProviderChange(e: Event) {
+    const next = (e.currentTarget as HTMLSelectElement).value as AIProvider;
+    draftProvider = next;
+    // Reset model to the new provider's default.
+    draftModel = PROVIDERS[next].defaultModel;
+    aiSaved = false;
+  }
+
+  function saveAI() {
+    aiconfig.set({
+      provider: draftProvider,
+      apiKey: draftKey.trim(),
+      model: draftModel.trim(),
+      baseUrl: draftProvider === 'custom' ? draftBaseUrl.trim() : '',
+    });
+    aiSaved = true;
+  }
+
+  function clearAI() {
+    aiconfig.clear();
+    draftProvider = aiconfig.provider;
+    draftKey = '';
+    draftModel = PROVIDERS[aiconfig.provider].defaultModel;
+    draftBaseUrl = '';
+    aiSaved = false;
   }
 </script>
 
@@ -52,6 +97,85 @@
           >
             {theme.dark ? 'On' : 'Off'}
           </button>
+        </div>
+      </section>
+
+      <section class="setting-section">
+        <h3 class="section-title">AI Provider</h3>
+
+        <div class="setting-row">
+          <label class="setting-label" for="ai-provider">Provider</label>
+          <select
+            id="ai-provider"
+            class="text-input"
+            value={draftProvider}
+            onchange={handleProviderChange}
+          >
+            {#each PROVIDER_ORDER as p (p)}
+              <option value={p}>{PROVIDERS[p].label}</option>
+            {/each}
+          </select>
+        </div>
+
+        <div class="setting-field">
+          <label class="setting-label" for="ai-key">API key</label>
+          <input
+            id="ai-key"
+            class="text-input wide"
+            type="password"
+            autocomplete="off"
+            placeholder={savedKeyMask ?? 'Paste your API key'}
+            bind:value={draftKey}
+            oninput={() => (aiSaved = false)}
+          />
+          {#if savedKeyMask}
+            <span class="field-hint">Saved key: {savedKeyMask}</span>
+          {/if}
+        </div>
+
+        <div class="setting-field">
+          <label class="setting-label" for="ai-model">Model</label>
+          <input
+            id="ai-model"
+            class="text-input wide"
+            type="text"
+            bind:value={draftModel}
+            oninput={() => (aiSaved = false)}
+          />
+        </div>
+
+        {#if draftProvider === 'custom'}
+          <div class="setting-field">
+            <label class="setting-label" for="ai-base-url">Base URL</label>
+            <input
+              id="ai-base-url"
+              class="text-input wide"
+              type="text"
+              placeholder="https://your-provider.example/v1"
+              bind:value={draftBaseUrl}
+              oninput={() => (aiSaved = false)}
+            />
+          </div>
+        {/if}
+
+        <span class="field-hint">
+          {#if providerInfo.keyUrl}
+            Get a key at <a
+              class="hint-link"
+              href={`https://${providerInfo.keyHint}`}
+              target="_blank"
+              rel="noopener noreferrer">{providerInfo.keyHint}</a
+            >
+          {:else}
+            Enter the API key and base URL from {providerInfo.keyHint}.
+          {/if}
+        </span>
+
+        <div class="ai-actions">
+          <button class="toggle-btn" onclick={saveAI}>
+            {aiSaved ? 'Saved ✓' : 'Save'}
+          </button>
+          <button class="toggle-btn" onclick={clearAI}>Clear</button>
         </div>
       </section>
 
@@ -196,5 +320,49 @@
   .number-input:focus {
     outline: none;
     border-color: var(--accent);
+  }
+
+  .setting-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .text-input {
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--bg-subtle);
+    color: var(--text);
+    font-size: 0.78rem;
+    font-family: inherit;
+    padding: 0.3rem 0.5rem;
+  }
+
+  .text-input.wide {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .text-input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .field-hint {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+  }
+
+  .hint-link {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .hint-link:hover { text-decoration: underline; }
+
+  .ai-actions {
+    display: flex;
+    gap: 0.5rem;
   }
 </style>

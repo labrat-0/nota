@@ -2,6 +2,7 @@
   import { templates, CATEGORIES, type TemplateCategory, type Template } from '$lib/templates/index';
   import { files } from '$lib/state/files.svelte';
   import { auth } from '$lib/state/auth.svelte';
+  import { aiconfig } from '$lib/state/aiconfig.svelte';
   import { generateFromTemplate, AIError } from '$lib/utils/ai';
 
   interface Props {
@@ -21,6 +22,18 @@
   type AIState = 'idle' | 'loading' | 'error';
   let aiState = $state<AIState>('idle');
   let aiError = $state<string | null>(null);
+
+  // AI gating: signed in → Pro → provider configured.
+  type AIGate = 'signed-out' | 'not-pro' | 'not-configured' | 'ready';
+  const aiGate = $derived<AIGate>(
+    !auth.user
+      ? 'signed-out'
+      : auth.user.plan !== 'pro'
+        ? 'not-pro'
+        : !aiconfig.isConfigured
+          ? 'not-configured'
+          : 'ready',
+  );
 
   function pick(tpl: Template) {
     selected = tpl;
@@ -43,7 +56,7 @@
 
   async function generate() {
     if (!selected || !prompt.trim() || aiState === 'loading') return;
-    if (!auth.user) return;
+    if (aiGate !== 'ready') return;
 
     aiState = 'loading';
     aiError = null;
@@ -108,11 +121,16 @@
           disabled={aiState === 'loading'}
         ></textarea>
 
-        {#if !auth.user}
+        {#if aiGate === 'signed-out'}
           <p class="ai-notice">
             <a href={auth.signInUrl} class="ai-link">Sign in with GitHub</a> to use AI
           </p>
-        {:else if aiError}
+        {:else if aiGate === 'not-pro'}
+          <p class="ai-notice">Upgrade to Pro to use AI</p>
+        {:else if aiGate === 'not-configured'}
+          <p class="ai-notice">Set up an AI provider in Settings</p>
+        {/if}
+        {#if aiError}
           <p class="ai-error-msg">{aiError}</p>
         {/if}
 
@@ -120,7 +138,7 @@
           <button
             class="btn-ai"
             onclick={generate}
-            disabled={!auth.user || !prompt.trim() || aiState === 'loading'}
+            disabled={aiGate !== 'ready' || !prompt.trim() || aiState === 'loading'}
           >
             {#if aiState === 'loading'}
               <span class="spinner" aria-hidden="true"></span> Generating…
