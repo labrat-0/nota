@@ -19,6 +19,10 @@ export function syncRoutes(): Hono<{ Variables: AppVariables }> {
     const user = getUserByGithubId(db, Number(sub))
     if (!user) return c.json({ error: 'unauthorized' }, 401)
 
+    if ((user.plan ?? 'free') !== 'pro') {
+      return c.json({ error: 'pro_required' }, 403)
+    }
+
     const scope = user.github_token_scope ?? ''
     if (!scope.includes('repo')) {
       return c.json({ error: 'repo_scope_required' }, 403)
@@ -88,6 +92,10 @@ export function syncRoutes(): Hono<{ Variables: AppVariables }> {
 
     const user = getUserByGithubId(db, Number(sub))
     if (!user) return c.json({ error: 'unauthorized' }, 401)
+
+    if ((user.plan ?? 'free') !== 'pro') {
+      return c.json({ error: 'pro_required' }, 403)
+    }
 
     const scope = user.github_token_scope ?? ''
     if (!scope.includes('repo')) {
