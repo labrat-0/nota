@@ -17,6 +17,7 @@ export function meRoutes(): Hono<{ Variables: AppVariables }> {
       login: user.login,
       avatar_url: user.avatar_url,
       has_repo_scope: (user.github_token_scope ?? '').includes('repo'),
+      plan: user.plan ?? 'free',
     })
   })
 
