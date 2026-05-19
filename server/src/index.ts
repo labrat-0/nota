@@ -6,7 +6,6 @@ import { authRoutes } from './routes/auth'
 import { meRoutes } from './routes/me'
 import { syncRoutes } from './routes/sync'
 import { exportRoutes } from './routes/export'
-import { aiRoutes } from './routes/ai'
 
 export function createApp(db: Database): Hono<{ Variables: AppVariables }> {
   const FRONTEND_URL = process.env.FRONTEND_URL ?? 'http://localhost:5173'
@@ -32,13 +31,12 @@ export function createApp(db: Database): Hono<{ Variables: AppVariables }> {
   app.route('/me', meRoutes())
   app.route('/sync', syncRoutes())
   app.route('/export', exportRoutes())
-  app.route('/ai', aiRoutes())
 
   return app
 }
 
 if (import.meta.main) {
-  const required = ['JWT_SECRET', 'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'FRONTEND_URL', 'API_URL', 'ANTHROPIC_API_KEY']
+  const required = ['JWT_SECRET', 'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'FRONTEND_URL', 'API_URL']
   for (const key of required) {
     if (!process.env[key]) {
       console.error(`Missing required env var: ${key}`)
