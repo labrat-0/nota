@@ -23,16 +23,14 @@
   let aiState = $state<AIState>('idle');
   let aiError = $state<string | null>(null);
 
-  // AI gating: signed in → Pro → provider configured.
-  type AIGate = 'signed-out' | 'not-pro' | 'not-configured' | 'ready';
+  // AI gating: signed in → provider configured.
+  type AIGate = 'signed-out' | 'not-configured' | 'ready';
   const aiGate = $derived<AIGate>(
     !auth.user
       ? 'signed-out'
-      : auth.user.plan !== 'pro'
-        ? 'not-pro'
-        : !aiconfig.isConfigured
-          ? 'not-configured'
-          : 'ready',
+      : !aiconfig.isConfigured
+        ? 'not-configured'
+        : 'ready',
   );
 
   function pick(tpl: Template) {
@@ -125,8 +123,6 @@
           <p class="ai-notice">
             <a href={auth.signInUrl} class="ai-link">Sign in with GitHub</a> to use AI
           </p>
-        {:else if aiGate === 'not-pro'}
-          <p class="ai-notice">Upgrade to Pro to use AI</p>
         {:else if aiGate === 'not-configured'}
           <p class="ai-notice">Set up an AI provider in Settings</p>
         {/if}

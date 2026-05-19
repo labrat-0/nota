@@ -214,29 +214,16 @@ describe('POST /sync', () => {
     expect(res.status).toBe(401)
   })
 
-  it('returns 403 pro_required when user is on the free plan', async () => {
+  it('allows a free-plan user to sync (no Pro gate)', async () => {
     makeUser({ plan: 'free' })
     const token = await makeToken()
+    mockListRepoFiles.mockImplementation(async () => [])
     const res = await app.request('/sync', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: '[]',
     })
-    expect(res.status).toBe(403)
-    const body = await res.json() as { error: string }
-    expect(body.error).toBe('pro_required')
-  })
-
-  it('DELETE returns 403 pro_required when user is on the free plan', async () => {
-    makeUser({ plan: 'free' })
-    const token = await makeToken()
-    const res = await app.request('/sync/note.md', {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    expect(res.status).toBe(403)
-    const body = await res.json() as { error: string }
-    expect(body.error).toBe('pro_required')
+    expect(res.status).toBe(200)
   })
 
   it('returns 403 when user lacks repo scope', async () => {
@@ -342,49 +329,25 @@ describe('POST /sync', () => {
 })
 
 describe('POST /export', () => {
-  function makeExportUser(plan: string, github_id = 200) {
-    upsertUser(db, {
-      github_id,
-      login: 'exporter',
-      avatar_url: null,
-      github_access_token: 'ghs_token',
-      github_token_scope: 'read:user',
-    })
-    db.run('UPDATE users SET plan = ? WHERE github_id = ?', [plan, github_id])
-  }
-
-  it('returns 401 with no Authorization header', async () => {
+  it('rejects an invalid format with 400 (no auth required)', async () => {
     const res = await app.request('/export', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: '# Hi', format: 'html' }),
-    })
-    expect(res.status).toBe(401)
-  })
-
-  it('returns 403 pro_required for a free user', async () => {
-    makeExportUser('free')
-    const token = await signToken({ sub: '200', login: 'exporter' })
-    const res = await app.request('/export', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: '# Hi', format: 'html' }),
-    })
-    expect(res.status).toBe(403)
-    const body = await res.json() as { error: string }
-    expect(body.error).toBe('pro_required')
-  })
-
-  it('passes the pro gate for a pro user (rejects bad format, not auth)', async () => {
-    makeExportUser('pro')
-    const token = await signToken({ sub: '200', login: 'exporter' })
-    const res = await app.request('/export', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ content: '# Hi', format: 'bogus' }),
     })
     expect(res.status).toBe(400)
     const body = await res.json() as { error: string }
     expect(body.error).toBe('invalid_format')
+  })
+
+  it('rejects missing content with 400 (no auth required)', async () => {
+    const res = await app.request('/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format: 'html' }),
+    })
+    expect(res.status).toBe(400)
+    const body = await res.json() as { error: string }
+    expect(body.error).toBe('missing_content')
   })
 })

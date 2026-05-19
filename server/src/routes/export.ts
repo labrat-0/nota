@@ -1,22 +1,11 @@
 import { Hono } from 'hono';
 import { spawnSync } from 'child_process';
 import type { AppVariables } from '../types';
-import { jwtMiddleware } from '../middleware/jwt';
-import { getUserByGithubId } from '../db/schema';
 
 export function exportRoutes(): Hono<{ Variables: AppVariables }> {
   const app = new Hono<{ Variables: AppVariables }>();
 
-  app.post('/', jwtMiddleware, async (c) => {
-    const { sub } = c.get('user')!;
-    const db = c.get('db')!;
-    const user = getUserByGithubId(db, Number(sub));
-    if (!user) return c.json({ error: 'unauthorized' }, 401);
-
-    if ((user.plan ?? 'free') !== 'pro') {
-      return c.json({ error: 'pro_required' }, 403);
-    }
-
+  app.post('/', async (c) => {
     interface ExportBody {
       content?: string;
       format?: string;
