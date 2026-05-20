@@ -241,7 +241,9 @@ export function cloudRoutes(config: CloudConfig): Hono<{ Variables: AppVariables
     }
   })
 
-  const MAX_UPLOAD_BYTES = 1024 * 1024 // 1 MB hard cap
+  // 10 MB. Plain prose maxes out around ~1 MB; the headroom is for DOCX
+  // imports whose embedded images mammoth.js inlines as base64.
+  const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
   app.put('/:provider/file', jwtMiddleware, async (c) => {
     const provider = c.req.param('provider')

@@ -94,6 +94,12 @@ export async function unlink(provider: CloudProvider): Promise<void> {
 async function errMsg(res: Response): Promise<string> {
   try {
     const body = await res.json() as { error?: string; message?: string };
+    if (res.status === 413 || body.error === 'content_too_large') {
+      return 'File too large for cloud upload (limit 10 MB). Trim images or split the note.';
+    }
+    if (body.error === 'not_connected') return 'Connect this service in the Sidebar first.';
+    if (body.error === 'provider_not_configured') return 'This provider is not enabled on the server yet.';
+    if (body.error === 'invalid_repo') return 'Repo must look like workspace/repo.';
     return body.message || body.error || `HTTP ${res.status}`;
   } catch {
     return `HTTP ${res.status}`;
