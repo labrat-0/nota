@@ -5,6 +5,7 @@
   import { auth } from '$lib/state/auth.svelte';
   import { convertDocxToMarkdown } from '$lib/utils/docx';
   import { exportToFormat, type ExportFormat, ExportError } from '$lib/utils/export';
+  import { exportAsPdf, PdfError } from '$lib/utils/pdf';
   import AIModal from '$lib/components/AIModal.svelte';
   import TableEditor from '$lib/components/TableEditor.svelte';
   import SettingsModal from '$lib/components/SettingsModal.svelte';
@@ -71,7 +72,7 @@
     URL.revokeObjectURL(url);
   }
 
-  async function handleExport(format: 'md' | ExportFormat) {
+  async function handleExport(format: 'md' | 'pdf' | ExportFormat) {
     const active = files.activeFile;
     if (!active) return;
 
@@ -81,11 +82,17 @@
     try {
       if (format === 'md') {
         exportMd();
+      } else if (format === 'pdf') {
+        await exportAsPdf(active.content, active.name);
       } else {
         await exportToFormat(active.content, format, active.name);
       }
     } catch (err) {
-      exportError = err instanceof ExportError ? err.message : 'Export failed';
+      if (err instanceof ExportError || err instanceof PdfError) {
+        exportError = err.message;
+      } else {
+        exportError = 'Export failed';
+      }
     }
   }
 
@@ -198,6 +205,7 @@
       {#if showExportMenu}
         <div class="menu-dropdown" role="menu">
           <button onclick={() => handleExport('md')} class="menu-option">.md (Markdown)</button>
+          <button onclick={() => handleExport('pdf')} class="menu-option">PDF (Print)</button>
           <button onclick={() => handleExport('html')} class="menu-option">HTML</button>
           <button onclick={() => handleExport('docx')} class="menu-option">DOCX (Word)</button>
           <button onclick={() => handleExport('epub')} class="menu-option">EPUB (eBook)</button>
