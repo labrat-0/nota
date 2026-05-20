@@ -2,10 +2,15 @@
 <script lang="ts">
   import { files } from '$lib/state/files.svelte';
   import { layout } from '$lib/state/layout.svelte';
-  import { auth } from '$lib/state/auth.svelte';
+  import { auth, type CloudProvider } from '$lib/state/auth.svelte';
   import { openFile } from '$lib/utils/fsa';
   import { deleteNote, DeleteError } from '$lib/utils/delete';
   import { syncNotes, SyncError } from '$lib/utils/sync';
+  import {
+    uploadFile, unlink, beginLink, CloudError,
+    PROVIDER_LABELS, PROVIDER_ICONS,
+  } from '$lib/utils/cloud';
+  import CloudPicker from '$lib/components/CloudPicker.svelte';
 
   let renamingId: string | null = $state(null);
   let renameValue = $state('');
@@ -15,30 +20,26 @@
   let sessionSavedTimer: ReturnType<typeof setTimeout> | undefined;
 
   type SyncState = 'idle' | 'syncing' | 'success' | 'error';
-  let syncState = $state<SyncState>('idle');
-  let syncError = $state<string | null>(null);
+  let ghSync = $state<SyncState>('idle');
+  let ghErr = $state<string | null>(null);
 
-  function startRename(id: string, name: string) {
-    renamingId = id;
-    renameValue = name;
-  }
+  // Per-provider save/import busy + error state.
+  let busyProvider = $state<CloudProvider | 'github' | null>(null);
+  let cloudErr = $state<{ provider: CloudProvider; message: string } | null>(null);
+  let importProvider = $state<CloudProvider | null>(null);
 
+  const CLOUD_PROVIDERS: CloudProvider[] = ['dropbox', 'google', 'onedrive', 'bitbucket'];
+
+  function startRename(id: string, name: string) { renamingId = id; renameValue = name; }
   function commitRename() {
-    if (renamingId && renameValue.trim()) {
-      files.renameFile(renamingId, renameValue.trim());
-    }
+    if (renamingId && renameValue.trim()) files.renameFile(renamingId, renameValue.trim());
     renamingId = null;
   }
-
   function handleRenameKeydown(e: KeyboardEvent) {
     if (e.key === 'Enter') { e.preventDefault(); commitRename(); }
     if (e.key === 'Escape') renamingId = null;
   }
-
-  function focusAndSelect(node: HTMLInputElement) {
-    node.focus();
-    node.select();
-  }
+  function focusAndSelect(node: HTMLInputElement) { node.focus(); node.select(); }
 
   async function handleOpen() {
     const result = await openFile();
@@ -47,8 +48,7 @@
   }
 
   async function handleDelete(id: string, filename: string) {
-    deletingId = id;
-    deleteError = null;
+    deletingId = id; deleteError = null;
     try {
       await deleteNote(id, filename);
     } catch (err) {
@@ -57,10 +57,7 @@
       deletingId = null;
     }
   }
-
-  function dismissError() {
-    deleteError = null;
-  }
+  function dismissError() { deleteError = null; }
 
   function saveSession() {
     files.saveSession();
@@ -80,9 +77,8 @@
   }
 
   async function runGithubSync() {
-    if (syncState === 'syncing') return;
-    syncState = 'syncing';
-    syncError = null;
+    if (ghSync === 'syncing') return;
+    ghSync = 'syncing'; ghErr = null;
     try {
       const local = files.list.map(f => ({ name: f.name, content: f.content, updatedAt: f.updatedAt }));
       const merged = await syncNotes(local);
@@ -91,14 +87,57 @@
         name: n.name, content: n.content, updatedAt: n.updatedAt,
         handle: handleMap.get(n.name) ?? null, dirty: false,
       })));
-      syncState = 'success';
-      setTimeout(() => { syncState = 'idle'; }, 1800);
+      ghSync = 'success';
+      setTimeout(() => { ghSync = 'idle'; }, 1800);
     } catch (err) {
-      syncState = 'error';
-      syncError = err instanceof SyncError ? err.message : 'Sync failed';
+      ghSync = 'error';
+      ghErr = err instanceof SyncError ? err.message : 'Sync failed';
     }
   }
 
+  async function saveToCloud(provider: CloudProvider) {
+    const active = files.activeFile;
+    if (!active) return;
+    if (busyProvider) return;
+    busyProvider = provider;
+    cloudErr = null;
+    try {
+      const opts: { repo?: string; branch?: string } = {};
+      if (provider === 'bitbucket') {
+        const repo = prompt('Bitbucket repo (workspace/repo):');
+        if (!repo) { busyProvider = null; return; }
+        opts.repo = repo;
+      }
+      await uploadFile(provider, active.name, active.content, opts);
+    } catch (err) {
+      cloudErr = { provider, message: err instanceof CloudError ? err.message : 'Save failed' };
+    } finally {
+      busyProvider = null;
+    }
+  }
+
+  async function linkProvider(provider: CloudProvider) {
+    cloudErr = null;
+    try {
+      const url = await beginLink(provider);
+      window.location.href = url;
+    } catch (err) {
+      cloudErr = { provider, message: err instanceof CloudError ? err.message : 'Could not start link flow' };
+    }
+  }
+
+  async function disconnect(provider: CloudProvider) {
+    if (!confirm(`Disconnect ${PROVIDER_LABELS[provider]}?`)) return;
+    try {
+      await unlink(provider);
+      // Optimistic local update; /me re-fetch on next init would also clear it.
+      if (auth.user) auth.user.connected[provider] = false;
+    } catch (err) {
+      cloudErr = { provider, message: err instanceof CloudError ? err.message : 'Disconnect failed' };
+    }
+  }
+
+  const isLinked = (p: CloudProvider) => !!auth.user?.connected?.[p];
   const githubLinked = $derived(!!auth.user);
   const githubCanSync = $derived(!!auth.user?.has_repo_scope);
 </script>
@@ -122,6 +161,20 @@
               <a class="sb-link" href={auth.signInUrl}>Link</a>
             {/if}
           </div>
+          {#each CLOUD_PROVIDERS as p (p)}
+            <div class="sb-row">
+              <span class="sb-row-icon">{PROVIDER_ICONS[p]}</span>
+              <span class="sb-row-name">{PROVIDER_LABELS[p]}</span>
+              {#if !auth.user}
+                <span class="sb-hint">sign in first</span>
+              {:else if isLinked(p)}
+                <span class="sb-badge linked">Linked</span>
+                <button class="sb-tiny" onclick={() => disconnect(p)} title="Disconnect">✕</button>
+              {:else}
+                <button class="sb-link sb-link-btn" onclick={() => linkProvider(p)}>Link</button>
+              {/if}
+            </div>
+          {/each}
         </div>
       {/if}
     </section>
@@ -137,12 +190,23 @@
           <button
             class="sb-row sb-row-btn"
             onclick={runGithubSync}
-            disabled={!githubCanSync || syncState === 'syncing'}
+            disabled={!githubCanSync || ghSync === 'syncing'}
             title={githubCanSync ? 'Pull notes from GitHub' : 'Sign in with repo access to import'}
           >
             <span class="sb-row-icon">⎇</span>
             <span class="sb-row-name">GitHub</span>
           </button>
+          {#each CLOUD_PROVIDERS as p (p)}
+            <button
+              class="sb-row sb-row-btn"
+              onclick={() => { importProvider = p; }}
+              disabled={!isLinked(p)}
+              title={isLinked(p) ? `Import a file from ${PROVIDER_LABELS[p]}` : 'Link this service first'}
+            >
+              <span class="sb-row-icon">{PROVIDER_ICONS[p]}</span>
+              <span class="sb-row-name">{PROVIDER_LABELS[p]}</span>
+            </button>
+          {/each}
         </div>
       {/if}
     </section>
@@ -158,23 +222,30 @@
           <button
             class="sb-row sb-row-btn"
             onclick={runGithubSync}
-            disabled={!githubCanSync || syncState === 'syncing'}
+            disabled={!githubCanSync || ghSync === 'syncing'}
             title={githubCanSync ? 'Push notes to GitHub' : 'Sign in with repo access to save'}
           >
             <span class="sb-row-icon">⎇</span>
             <span class="sb-row-name">GitHub</span>
-            {#if syncState === 'syncing'}
-              <span class="sb-badge">…</span>
-            {:else if syncState === 'success'}
-              <span class="sb-badge linked">✓</span>
-            {:else if syncState === 'error'}
-              <span class="sb-badge err">!</span>
-            {/if}
+            {#if ghSync === 'syncing'}<span class="sb-badge">…</span>
+            {:else if ghSync === 'success'}<span class="sb-badge linked">✓</span>
+            {:else if ghSync === 'error'}<span class="sb-badge err">!</span>{/if}
           </button>
+          {#each CLOUD_PROVIDERS as p (p)}
+            <button
+              class="sb-row sb-row-btn"
+              onclick={() => saveToCloud(p)}
+              disabled={!isLinked(p) || !files.activeFile || busyProvider === p}
+              title={isLinked(p) ? `Save the active note to ${PROVIDER_LABELS[p]}` : 'Link this service first'}
+            >
+              <span class="sb-row-icon">{PROVIDER_ICONS[p]}</span>
+              <span class="sb-row-name">{PROVIDER_LABELS[p]}</span>
+              {#if busyProvider === p}<span class="sb-badge">…</span>{/if}
+            </button>
+          {/each}
         </div>
-        {#if syncError}
-          <div class="sb-inline-err">{syncError}</div>
-        {/if}
+        {#if ghErr}<div class="sb-inline-err">GitHub: {ghErr}</div>{/if}
+        {#if cloudErr}<div class="sb-inline-err">{PROVIDER_LABELS[cloudErr.provider]}: {cloudErr.message}</div>{/if}
       {/if}
     </section>
 
@@ -247,6 +318,10 @@
   </div>
 </div>
 
+{#if importProvider}
+  <CloudPicker provider={importProvider} onClose={() => importProvider = null} />
+{/if}
+
 <style>
   .sidebar {
     display: flex;
@@ -254,283 +329,140 @@
     height: 100%;
     background: var(--bg-subtle);
   }
-
-  .sidebar-scroll {
-    flex: 1;
-    overflow-y: auto;
-  }
-
-  .sb-section {
-    border-bottom: 1px solid var(--border-subtle);
-  }
-
+  .sidebar-scroll { flex: 1; overflow-y: auto; }
+  .sb-section { border-bottom: 1px solid var(--border-subtle); }
   .sb-header {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    width: 100%;
-    background: none;
-    border: none;
-    text-align: left;
-    padding: 0.5rem 0.6rem;
-    cursor: pointer;
+    display: flex; align-items: center; gap: 0.4rem;
+    width: 100%; background: none; border: none; text-align: left;
+    padding: 0.5rem 0.6rem; cursor: pointer;
     color: var(--text-muted);
-    font-size: 0.62rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-size: 0.62rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.06em;
   }
-
   .sb-header:hover { color: var(--text); }
-
   .sb-arrow {
-    display: inline-block;
-    width: 0.6rem;
-    font-size: 0.55rem;
+    display: inline-block; width: 0.6rem; font-size: 0.55rem;
     color: var(--text-faint);
     transition: transform 0.15s ease;
   }
-
   .sb-arrow.open { transform: rotate(90deg); }
-
-  .sb-rows {
-    display: flex;
-    flex-direction: column;
-    padding: 0 0.4rem 0.4rem;
-  }
-
+  .sb-rows { display: flex; flex-direction: column; padding: 0 0.4rem 0.4rem; }
   .sb-row, .sb-row-btn {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.3rem 0.5rem;
-    border: none;
-    border-radius: 4px;
-    background: none;
-    color: var(--text);
-    font-size: 0.75rem;
-    text-align: left;
-    cursor: default;
+    display: flex; align-items: center; gap: 0.4rem;
+    padding: 0.3rem 0.5rem; border: none; border-radius: 4px;
+    background: none; color: var(--text);
+    font-size: 0.75rem; text-align: left; cursor: default;
   }
-
   .sb-row-btn { cursor: pointer; }
   .sb-row-btn:hover:not(:disabled) { background: var(--bg-surface); }
   .sb-row-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-
-  .sb-row-icon {
-    width: 1rem;
-    text-align: center;
-    color: var(--text-muted);
-    font-size: 0.85rem;
-  }
-
-  .sb-row-name { flex: 1; }
-
+  .sb-row-icon { width: 1rem; text-align: center; color: var(--text-muted); font-size: 0.85rem; }
+  .sb-row-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sb-badge {
-    font-size: 0.6rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-muted);
-    background: var(--bg-surface);
+    font-size: 0.6rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.04em;
+    color: var(--text-muted); background: var(--bg-surface);
     border: 1px solid var(--border);
-    padding: 0.05rem 0.35rem;
-    border-radius: 3px;
+    padding: 0.05rem 0.35rem; border-radius: 3px;
   }
-
   .sb-badge.linked {
-    color: var(--accent);
-    border-color: var(--accent);
-    background: var(--accent-bg);
+    color: var(--accent); border-color: var(--accent); background: var(--accent-bg);
   }
-
-  .sb-badge.err {
-    color: var(--danger, #e05252);
-    border-color: var(--danger, #e05252);
-  }
-
+  .sb-badge.err { color: var(--danger, #e05252); border-color: var(--danger, #e05252); }
   .sb-link {
-    color: var(--accent);
-    text-decoration: none;
-    font-size: 0.7rem;
-    font-weight: 500;
+    color: var(--accent); text-decoration: none; font-size: 0.7rem; font-weight: 500;
   }
-
   .sb-link:hover { text-decoration: underline; }
-
-  .sb-inline-err {
-    font-size: 0.65rem;
-    color: var(--danger, #e05252);
-    padding: 0.2rem 0.7rem 0.4rem;
+  .sb-link-btn {
+    background: none; border: none; padding: 0; cursor: pointer;
+    font-family: inherit;
   }
+  .sb-hint { font-size: 0.6rem; color: var(--text-faint); font-style: italic; }
+  .sb-tiny {
+    background: none; border: none; cursor: pointer;
+    color: var(--text-faint); font-size: 0.65rem;
+    padding: 0 0.2rem; border-radius: 3px;
+  }
+  .sb-tiny:hover { color: var(--danger, #e05252); }
+  .sb-inline-err { font-size: 0.65rem; color: var(--danger, #e05252); padding: 0.2rem 0.7rem 0.4rem; }
 
   .file-list { padding: 0 0.4rem 0.5rem; }
-
   .file-item-wrapper {
-    display: flex;
-    align-items: center;
-    gap: 0.2rem;
-    margin-bottom: 0.1rem;
+    display: flex; align-items: center; gap: 0.2rem; margin-bottom: 0.1rem;
   }
-
   .file-item-wrapper.deleting .file-delete { opacity: 0.5; }
-
   .file-item {
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
-    flex: 1;
-    min-width: 0;
-    text-align: left;
-    padding: 0.3rem 0.5rem;
-    border: none;
-    border-radius: 4px;
-    background: none;
-    cursor: pointer;
-    color: var(--text-muted);
-    font-size: 0.75rem;
+    display: flex; align-items: center; gap: 0.3rem;
+    flex: 1; min-width: 0; text-align: left;
+    padding: 0.3rem 0.5rem; border: none; border-radius: 4px;
+    background: none; cursor: pointer;
+    color: var(--text-muted); font-size: 0.75rem;
   }
-
   .file-item:hover { background: var(--bg-surface); }
-
   .file-item.active {
-    background: var(--accent-bg);
-    color: var(--accent);
+    background: var(--accent-bg); color: var(--accent);
     border-left: 2px solid var(--accent);
   }
-
-  .file-name {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
+  .file-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dirty-dot { color: var(--accent); font-weight: bold; }
-
   .file-delete {
-    display: none;
-    flex-shrink: 0;
-    padding: 0.2rem 0.4rem;
-    margin-right: 0.2rem;
-    border: none;
-    border-radius: 3px;
-    background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-    font-size: 0.7rem;
+    display: none; flex-shrink: 0;
+    padding: 0.2rem 0.4rem; margin-right: 0.2rem;
+    border: none; border-radius: 3px;
+    background: transparent; color: var(--text-muted);
+    cursor: pointer; font-size: 0.7rem;
     transition: color 0.12s, background 0.12s;
   }
-
   .file-item-wrapper:hover .file-delete { display: inline-block; }
-
-  .file-delete:hover {
-    color: #ff5555;
-    background: rgba(255, 85, 85, 0.1);
-  }
-
+  .file-delete:hover { color: #ff5555; background: rgba(255,85,85,0.1); }
   .file-delete:disabled { opacity: 0.6; cursor: not-allowed; }
-
   @media (hover: none) and (pointer: coarse) {
     .file-delete { display: inline-block; }
   }
-
   .rename-input {
-    flex: 1;
-    font-size: 0.72rem;
-    font-family: inherit;
-    color: var(--accent);
-    background: transparent;
-    border: none;
-    border-bottom: 1px solid var(--accent);
-    outline: none;
-    padding: 0;
-    min-width: 0;
+    flex: 1; font-size: 0.72rem; font-family: inherit;
+    color: var(--accent); background: transparent;
+    border: none; border-bottom: 1px solid var(--accent);
+    outline: none; padding: 0; min-width: 0;
   }
-
   .delete-error {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem;
-    margin: 0 0.4rem 0.4rem 0.4rem;
-    background: rgba(255, 85, 85, 0.1);
-    border: 1px solid #ff5555;
-    border-radius: 4px;
-    font-size: 0.7rem;
-    color: #ff5555;
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 0.5rem; margin: 0 0.4rem 0.4rem 0.4rem;
+    background: rgba(255,85,85,0.1); border: 1px solid #ff5555;
+    border-radius: 4px; font-size: 0.7rem; color: #ff5555;
   }
-
   .error-text { flex: 1; }
-
   .error-dismiss {
-    padding: 0;
-    width: 1rem;
-    height: 1rem;
-    border: none;
-    background: transparent;
-    color: #ff5555;
-    cursor: pointer;
-    font-size: 0.7rem;
+    padding: 0; width: 1rem; height: 1rem;
+    border: none; background: transparent; color: #ff5555;
+    cursor: pointer; font-size: 0.7rem;
   }
-
   .sidebar-foot {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
+    display: flex; flex-direction: column; gap: 0.35rem;
     padding: 0.55rem 0.5rem;
     border-top: 1px solid var(--border);
     background: var(--bg-subtle);
   }
-
   .foot-btn {
-    font-size: 0.72rem;
-    font-weight: 500;
-    padding: 0.42rem 0.6rem;
-    border-radius: 5px;
+    font-size: 0.72rem; font-weight: 500;
+    padding: 0.42rem 0.6rem; border-radius: 5px;
     border: 1px solid var(--border);
-    background: var(--bg-surface);
-    color: var(--text);
+    background: var(--bg-surface); color: var(--text);
     cursor: pointer;
     transition: background 0.12s, border-color 0.12s, color 0.12s;
   }
-
   .foot-btn:hover:not(:disabled) {
-    background: var(--accent-bg);
-    border-color: var(--accent);
-    color: var(--accent);
+    background: var(--accent-bg); border-color: var(--accent); color: var(--accent);
   }
-
-  .foot-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-
-  .foot-btn.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-  }
-
-  .foot-btn.primary:hover:not(:disabled) {
-    opacity: 0.9;
-    color: #fff;
-  }
-
-  .foot-btn.danger {
-    color: #ff5555;
-  }
-
+  .foot-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .foot-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .foot-btn.primary:hover:not(:disabled) { opacity: 0.9; color: #fff; }
+  .foot-btn.danger { color: #ff5555; }
   .foot-btn.danger:hover:not(:disabled) {
-    background: rgba(255, 85, 85, 0.1);
-    border-color: #ff5555;
-    color: #ff5555;
+    background: rgba(255,85,85,0.1); border-color: #ff5555; color: #ff5555;
   }
-
   .foot-btn.ghost {
-    background: none;
-    color: var(--text-muted);
-    border-color: var(--border-subtle);
-    font-size: 0.68rem;
+    background: none; color: var(--text-muted);
+    border-color: var(--border-subtle); font-size: 0.68rem;
   }
 </style>
