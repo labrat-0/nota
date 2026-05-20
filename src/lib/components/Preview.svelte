@@ -1,8 +1,16 @@
 <script lang="ts">
+  import { onMount, onDestroy } from 'svelte';
   import { marked } from 'marked';
   import { files } from '$lib/state/files.svelte';
+  import { editorPrefs } from '$lib/state/editorPrefs.svelte';
+  import { scrollBus } from '$lib/utils/scrollBus';
+  import { wordCount as wc, charCount as cc } from '$lib/utils/count';
 
   marked.use({ async: false });
+
+  let body: HTMLDivElement;
+  let suppressEmit = false;
+  let unsub: (() => void) | null = null;
 
   let html = $derived(
     files.activeFile?.content
@@ -10,14 +18,37 @@
       : '<p class="preview-placeholder">Nothing to preview yet.</p>'
   );
 
-  let wordCount = $derived(
-    (files.activeFile?.content ?? '').trim().split(/\s+/).filter(Boolean).length
-  );
-  let charCount = $derived((files.activeFile?.content ?? '').length);
+  let wordCount = $derived(wc(files.activeFile?.content ?? ''));
+  let charCount = $derived(cc(files.activeFile?.content ?? ''));
+
+  function onScroll() {
+    if (!editorPrefs.scrollSync) return;
+    if (suppressEmit) { suppressEmit = false; return; }
+    const max = body.scrollHeight - body.clientHeight;
+    if (max <= 0) return;
+    scrollBus.publish('preview', body.scrollTop / max);
+  }
+
+  onMount(() => {
+    body.addEventListener('scroll', onScroll, { passive: true });
+    unsub = scrollBus.subscribe((ratio, source) => {
+      if (source === 'preview') return;
+      if (!editorPrefs.scrollSync) return;
+      const max = body.scrollHeight - body.clientHeight;
+      if (max <= 0) return;
+      suppressEmit = true;
+      body.scrollTop = ratio * max;
+    });
+  });
+
+  onDestroy(() => {
+    body?.removeEventListener('scroll', onScroll);
+    unsub?.();
+  });
 </script>
 
 <div class="preview">
-  <div class="preview-body prose" role="document">
+  <div bind:this={body} class="preview-body prose" role="document">
     {@html html}
   </div>
   <div class="preview-footer">

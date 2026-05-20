@@ -1,13 +1,22 @@
 <!-- src/lib/components/Sidebar.svelte -->
 <script lang="ts">
   import { files } from '$lib/state/files.svelte';
+  import { layout } from '$lib/state/layout.svelte';
+  import { auth } from '$lib/state/auth.svelte';
   import { openFile } from '$lib/utils/fsa';
   import { deleteNote, DeleteError } from '$lib/utils/delete';
+  import { syncNotes, SyncError } from '$lib/utils/sync';
 
   let renamingId: string | null = $state(null);
   let renameValue = $state('');
   let deleteError: string | null = $state(null);
   let deletingId: string | null = $state(null);
+  let sessionSaved = $state(false);
+  let sessionSavedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  type SyncState = 'idle' | 'syncing' | 'success' | 'error';
+  let syncState = $state<SyncState>('idle');
+  let syncError = $state<string | null>(null);
 
   function startRename(id: string, name: string) {
     renamingId = id;
@@ -43,11 +52,7 @@
     try {
       await deleteNote(id, filename);
     } catch (err) {
-      if (err instanceof DeleteError) {
-        deleteError = err.message;
-      } else {
-        deleteError = 'Unknown error during delete';
-      }
+      deleteError = err instanceof DeleteError ? err.message : 'Unknown error during delete';
     } finally {
       deletingId = null;
     }
@@ -56,59 +61,189 @@
   function dismissError() {
     deleteError = null;
   }
+
+  function saveSession() {
+    files.saveSession();
+    sessionSaved = true;
+    clearTimeout(sessionSavedTimer);
+    sessionSavedTimer = setTimeout(() => { sessionSaved = false; }, 2000);
+  }
+
+  function deleteActiveDoc() {
+    const active = files.activeFile;
+    if (!active) return;
+    if (active.dirty) {
+      const ok = confirm(`"${active.name}" has unsaved changes. Delete anyway?`);
+      if (!ok) return;
+    }
+    files.deleteActive();
+  }
+
+  async function runGithubSync() {
+    if (syncState === 'syncing') return;
+    syncState = 'syncing';
+    syncError = null;
+    try {
+      const local = files.list.map(f => ({ name: f.name, content: f.content, updatedAt: f.updatedAt }));
+      const merged = await syncNotes(local);
+      const handleMap = new Map(files.list.map(f => [f.name, f.handle]));
+      files.replaceAll(merged.map(n => ({
+        name: n.name, content: n.content, updatedAt: n.updatedAt,
+        handle: handleMap.get(n.name) ?? null, dirty: false,
+      })));
+      syncState = 'success';
+      setTimeout(() => { syncState = 'idle'; }, 1800);
+    } catch (err) {
+      syncState = 'error';
+      syncError = err instanceof SyncError ? err.message : 'Sync failed';
+    }
+  }
+
+  const githubLinked = $derived(!!auth.user);
+  const githubCanSync = $derived(!!auth.user?.has_repo_scope);
 </script>
 
 <div class="sidebar">
-  <div class="file-list">
-    {#each files.list as file (file.id)}
-      {#if renamingId === file.id}
-        <div class="file-item active">
-          <span class="file-icon">📄</span>
-          <input
-            class="rename-input"
-            bind:value={renameValue}
-            onblur={commitRename}
-            onkeydown={handleRenameKeydown}
-            use:focusAndSelect
-          />
+  <div class="sidebar-scroll">
+    <!-- SERVICES -->
+    <section class="sb-section">
+      <button class="sb-header" onclick={() => layout.toggleSection('services')} aria-expanded={layout.sectionOpen.services}>
+        <span class="sb-arrow" class:open={layout.sectionOpen.services}>▸</span>
+        <span class="sb-label">Services</span>
+      </button>
+      {#if layout.sectionOpen.services}
+        <div class="sb-rows">
+          <div class="sb-row">
+            <span class="sb-row-icon">⎇</span>
+            <span class="sb-row-name">GitHub</span>
+            {#if githubLinked}
+              <span class="sb-badge linked">Linked</span>
+            {:else}
+              <a class="sb-link" href={auth.signInUrl}>Link</a>
+            {/if}
+          </div>
         </div>
-      {:else}
-        <div class="file-item-wrapper" class:deleting={deletingId === file.id}>
+      {/if}
+    </section>
+
+    <!-- IMPORT FROM -->
+    <section class="sb-section">
+      <button class="sb-header" onclick={() => layout.toggleSection('importFrom')} aria-expanded={layout.sectionOpen.importFrom}>
+        <span class="sb-arrow" class:open={layout.sectionOpen.importFrom}>▸</span>
+        <span class="sb-label">Import From</span>
+      </button>
+      {#if layout.sectionOpen.importFrom}
+        <div class="sb-rows">
           <button
-            class="file-item"
-            class:active={file.id === files.activeId}
-            onclick={() => files.setActive(file.id)}
-            ondblclick={() => startRename(file.id, file.name)}
-            title="Double-click to rename"
+            class="sb-row sb-row-btn"
+            onclick={runGithubSync}
+            disabled={!githubCanSync || syncState === 'syncing'}
+            title={githubCanSync ? 'Pull notes from GitHub' : 'Sign in with repo access to import'}
           >
-            <span class="file-icon">📄</span>
-            <span class="file-name">{file.name}</span>
-            {#if file.dirty}<span class="dirty-dot">•</span>{/if}
-          </button>
-          <button
-            class="file-delete"
-            onclick={() => handleDelete(file.id, file.name)}
-            disabled={deletingId === file.id}
-            title="Delete file"
-            aria-label="Delete {file.name}"
-          >
-            {#if deletingId === file.id}⏳{:else}✕{/if}
+            <span class="sb-row-icon">⎇</span>
+            <span class="sb-row-name">GitHub</span>
           </button>
         </div>
       {/if}
-    {/each}
+    </section>
+
+    <!-- SAVE TO -->
+    <section class="sb-section">
+      <button class="sb-header" onclick={() => layout.toggleSection('saveTo')} aria-expanded={layout.sectionOpen.saveTo}>
+        <span class="sb-arrow" class:open={layout.sectionOpen.saveTo}>▸</span>
+        <span class="sb-label">Save To</span>
+      </button>
+      {#if layout.sectionOpen.saveTo}
+        <div class="sb-rows">
+          <button
+            class="sb-row sb-row-btn"
+            onclick={runGithubSync}
+            disabled={!githubCanSync || syncState === 'syncing'}
+            title={githubCanSync ? 'Push notes to GitHub' : 'Sign in with repo access to save'}
+          >
+            <span class="sb-row-icon">⎇</span>
+            <span class="sb-row-name">GitHub</span>
+            {#if syncState === 'syncing'}
+              <span class="sb-badge">…</span>
+            {:else if syncState === 'success'}
+              <span class="sb-badge linked">✓</span>
+            {:else if syncState === 'error'}
+              <span class="sb-badge err">!</span>
+            {/if}
+          </button>
+        </div>
+        {#if syncError}
+          <div class="sb-inline-err">{syncError}</div>
+        {/if}
+      {/if}
+    </section>
+
+    <!-- DOCUMENTS -->
+    <section class="sb-section">
+      <button class="sb-header" onclick={() => layout.toggleSection('documents')} aria-expanded={layout.sectionOpen.documents}>
+        <span class="sb-arrow" class:open={layout.sectionOpen.documents}>▸</span>
+        <span class="sb-label">Documents</span>
+      </button>
+      {#if layout.sectionOpen.documents}
+        <div class="file-list">
+          {#each files.list as file (file.id)}
+            {#if renamingId === file.id}
+              <div class="file-item active">
+                <span class="file-icon">📄</span>
+                <input
+                  class="rename-input"
+                  bind:value={renameValue}
+                  onblur={commitRename}
+                  onkeydown={handleRenameKeydown}
+                  use:focusAndSelect
+                />
+              </div>
+            {:else}
+              <div class="file-item-wrapper" class:deleting={deletingId === file.id}>
+                <button
+                  class="file-item"
+                  class:active={file.id === files.activeId}
+                  onclick={() => files.setActive(file.id)}
+                  ondblclick={() => startRename(file.id, file.name)}
+                  title="Double-click to rename"
+                >
+                  <span class="file-icon">📄</span>
+                  <span class="file-name">{file.name}</span>
+                  {#if file.dirty}<span class="dirty-dot">•</span>{/if}
+                </button>
+                <button
+                  class="file-delete"
+                  onclick={() => handleDelete(file.id, file.name)}
+                  disabled={deletingId === file.id}
+                  title="Delete file"
+                  aria-label="Delete {file.name}"
+                >
+                  {#if deletingId === file.id}⏳{:else}✕{/if}
+                </button>
+              </div>
+            {/if}
+          {/each}
+        </div>
+      {/if}
+    </section>
+
+    {#if deleteError}
+      <div class="delete-error">
+        <span class="error-text">{deleteError}</span>
+        <button class="error-dismiss" onclick={dismissError}>✕</button>
+      </div>
+    {/if}
   </div>
 
-  {#if deleteError}
-    <div class="delete-error">
-      <span class="error-text">{deleteError}</span>
-      <button class="error-dismiss" onclick={dismissError}>✕</button>
-    </div>
-  {/if}
-
-  <div class="sidebar-actions">
-    <button class="action-btn" onclick={() => files.newFile()}>+ New</button>
-    <button class="action-btn" onclick={handleOpen}>Open…</button>
+  <div class="sidebar-foot">
+    <button class="foot-btn primary" onclick={() => files.newFile()}>+ New Document</button>
+    <button class="foot-btn secondary" onclick={saveSession} title="Snapshot of all docs is already auto-saved locally">
+      💾 {sessionSaved ? 'Saved ✓' : 'Save Session'}
+    </button>
+    <button class="foot-btn danger" onclick={deleteActiveDoc} disabled={!files.activeFile}>
+      🗑 Delete Document
+    </button>
+    <button class="foot-btn ghost" onclick={handleOpen}>Open from disk…</button>
   </div>
 </div>
 
@@ -117,9 +252,119 @@
     display: flex;
     flex-direction: column;
     height: 100%;
+    background: var(--bg-subtle);
   }
 
-  .file-list { flex: 1; overflow-y: auto; padding: 0.4rem; }
+  .sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .sb-section {
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .sb-header {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+    background: none;
+    border: none;
+    text-align: left;
+    padding: 0.5rem 0.6rem;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 0.62rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .sb-header:hover { color: var(--text); }
+
+  .sb-arrow {
+    display: inline-block;
+    width: 0.6rem;
+    font-size: 0.55rem;
+    color: var(--text-faint);
+    transition: transform 0.15s ease;
+  }
+
+  .sb-arrow.open { transform: rotate(90deg); }
+
+  .sb-rows {
+    display: flex;
+    flex-direction: column;
+    padding: 0 0.4rem 0.4rem;
+  }
+
+  .sb-row, .sb-row-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.5rem;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: var(--text);
+    font-size: 0.75rem;
+    text-align: left;
+    cursor: default;
+  }
+
+  .sb-row-btn { cursor: pointer; }
+  .sb-row-btn:hover:not(:disabled) { background: var(--bg-surface); }
+  .sb-row-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .sb-row-icon {
+    width: 1rem;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+
+  .sb-row-name { flex: 1; }
+
+  .sb-badge {
+    font-size: 0.6rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    padding: 0.05rem 0.35rem;
+    border-radius: 3px;
+  }
+
+  .sb-badge.linked {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-bg);
+  }
+
+  .sb-badge.err {
+    color: var(--danger, #e05252);
+    border-color: var(--danger, #e05252);
+  }
+
+  .sb-link {
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 0.7rem;
+    font-weight: 500;
+  }
+
+  .sb-link:hover { text-decoration: underline; }
+
+  .sb-inline-err {
+    font-size: 0.65rem;
+    color: var(--danger, #e05252);
+    padding: 0.2rem 0.7rem 0.4rem;
+  }
+
+  .file-list { padding: 0 0.4rem 0.5rem; }
 
   .file-item-wrapper {
     display: flex;
@@ -128,9 +373,7 @@
     margin-bottom: 0.1rem;
   }
 
-  .file-item-wrapper.deleting .file-delete {
-    opacity: 0.5;
-  }
+  .file-item-wrapper.deleting .file-delete { opacity: 0.5; }
 
   .file-item {
     display: flex;
@@ -179,25 +422,17 @@
     transition: color 0.12s, background 0.12s;
   }
 
-  .file-item-wrapper:hover .file-delete {
-    display: inline-block;
-  }
+  .file-item-wrapper:hover .file-delete { display: inline-block; }
 
   .file-delete:hover {
     color: #ff5555;
     background: rgba(255, 85, 85, 0.1);
   }
 
-  .file-delete:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
+  .file-delete:disabled { opacity: 0.6; cursor: not-allowed; }
 
-  /* Show delete button on touch/mobile */
   @media (hover: none) and (pointer: coarse) {
-    .file-delete {
-      display: inline-block;
-    }
+    .file-delete { display: inline-block; }
   }
 
   .rename-input {
@@ -226,9 +461,7 @@
     color: #ff5555;
   }
 
-  .error-text {
-    flex: 1;
-  }
+  .error-text { flex: 1; }
 
   .error-dismiss {
     padding: 0;
@@ -239,36 +472,65 @@
     color: #ff5555;
     cursor: pointer;
     font-size: 0.7rem;
-    transition: opacity 0.12s;
   }
 
-  .error-dismiss:hover {
-    opacity: 0.7;
-  }
-
-  .sidebar-actions {
+  .sidebar-foot {
     display: flex;
-    gap: 0.4rem;
-    padding: 0.5rem;
-    border-top: 1px solid var(--border-subtle);
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.55rem 0.5rem;
+    border-top: 1px solid var(--border);
+    background: var(--bg-subtle);
   }
 
-  .action-btn {
-    flex: 1;
-    font-size: 0.7rem;
+  .foot-btn {
+    font-size: 0.72rem;
     font-weight: 500;
-    padding: 0.25rem 0;
+    padding: 0.42rem 0.6rem;
+    border-radius: 5px;
     border: 1px solid var(--border);
-    border-radius: 4px;
     background: var(--bg-surface);
     color: var(--text);
     cursor: pointer;
-    transition: background 0.12s, border-color 0.12s;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
   }
 
-  .action-btn:hover {
+  .foot-btn:hover:not(:disabled) {
     background: var(--accent-bg);
     border-color: var(--accent);
     color: var(--accent);
+  }
+
+  .foot-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .foot-btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .foot-btn.primary:hover:not(:disabled) {
+    opacity: 0.9;
+    color: #fff;
+  }
+
+  .foot-btn.danger {
+    color: #ff5555;
+  }
+
+  .foot-btn.danger:hover:not(:disabled) {
+    background: rgba(255, 85, 85, 0.1);
+    border-color: #ff5555;
+    color: #ff5555;
+  }
+
+  .foot-btn.ghost {
+    background: none;
+    color: var(--text-muted);
+    border-color: var(--border-subtle);
+    font-size: 0.68rem;
   }
 </style>

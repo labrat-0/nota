@@ -1,14 +1,12 @@
 <script lang="ts">
   import { focus } from '$lib/state/focus.svelte';
   import { files } from '$lib/state/files.svelte';
+  import { wordCount as wc } from '$lib/utils/count';
 
   let goalInput = $state('');
   let showGoalInput = $state(false);
 
-  const wordCount = $derived.by(() => {
-    const content = files.activeFile?.content ?? '';
-    return content.trim() ? content.trim().split(/\s+/).length : 0;
-  });
+  const wordCount = $derived(wc(files.activeFile?.content ?? ''));
 
   const progress = $derived.by(() => {
     if (!focus.wordGoal) return null;

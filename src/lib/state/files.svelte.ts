@@ -125,4 +125,16 @@ export const files = {
     _files.activeId = newList[0]?.id ?? ''
     persist()
   },
+
+  // Explicit "Save Session" affordance — mutations already persist on every
+  // change, so this is a no-op re-write that exists to back up the UI button
+  // with a visible Save action and a "Saved ✓" toast.
+  saveSession() {
+    persist();
+  },
+
+  deleteActive() {
+    const id = _files.activeId;
+    if (id) this.deleteFile(id);
+  },
 };
