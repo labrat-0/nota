@@ -6,6 +6,7 @@
   import Editor from '$lib/components/Editor.svelte';
   import Preview from '$lib/components/Preview.svelte';
   import FocusBar from '$lib/components/FocusBar.svelte';
+  import StatusBar from '$lib/components/StatusBar.svelte';
   import BottomTabBar from '$lib/components/BottomTabBar.svelte';
   import { layout } from '$lib/state/layout.svelte';
   import { focus } from '$lib/state/focus.svelte';
@@ -145,6 +146,7 @@
       {:else if layout.activePane === 'edit'}
         <div class="editor-pane">
           <Editor />
+          {#if !focus.active}<StatusBar />{/if}
         </div>
       {:else if layout.activePane === 'preview'}
         <Pane open={true} onToggle={() => {}} label="Preview" side="right" width="100%">
@@ -159,6 +161,7 @@
 
       <div class="editor-pane">
         <Editor />
+        {#if !focus.active}<StatusBar />{/if}
       </div>
 
       <Pane open={layout.previewOpen} onToggle={layout.togglePreview} label="Preview" side="right" width="45%" resizable>
@@ -204,6 +207,13 @@
     flex: 1;
     overflow: hidden;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .editor-pane :global(.editor-wrap) {
+    flex: 1;
+    min-height: 0;
   }
 
   .app.focus-mode :global(header.toolbar) {

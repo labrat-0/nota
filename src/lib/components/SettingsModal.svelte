@@ -3,6 +3,18 @@
   import { focus } from '$lib/state/focus.svelte';
   import { aiconfig, type AIProvider } from '$lib/state/aiconfig.svelte';
   import { PROVIDERS } from '$lib/utils/ai';
+  import { editorPrefs, type Keymap } from '$lib/state/editorPrefs.svelte';
+
+  const TAB_SIZES = [2, 4, 8];
+
+  function handleTabSize(e: Event) {
+    const v = Number((e.currentTarget as HTMLSelectElement).value);
+    editorPrefs.setTabSize(v);
+  }
+
+  function handleKeymap(e: Event) {
+    editorPrefs.setKeymap((e.currentTarget as HTMLSelectElement).value as Keymap);
+  }
 
   interface Props {
     onClose: () => void;
@@ -87,7 +99,7 @@
       <section class="setting-section">
         <h3 class="section-title">Appearance</h3>
         <div class="setting-row">
-          <label class="setting-label" for="dark-toggle">Dark mode</label>
+          <label class="setting-label" for="dark-toggle">Night Mode</label>
           <button
             id="dark-toggle"
             class="toggle-btn"
@@ -97,6 +109,89 @@
           >
             {theme.dark ? 'On' : 'Off'}
           </button>
+        </div>
+      </section>
+
+      <section class="setting-section">
+        <h3 class="section-title">Editor</h3>
+
+        <div class="setting-row">
+          <label class="setting-label" for="auto-save">Auto Save</label>
+          <button
+            id="auto-save"
+            class="toggle-btn on"
+            disabled
+            aria-pressed="true"
+            title="Always on — every change persists immediately to local storage"
+          >
+            On
+          </button>
+        </div>
+
+        <div class="setting-row">
+          <label class="setting-label" for="word-count-toggle">Word Count</label>
+          <button
+            id="word-count-toggle"
+            class="toggle-btn"
+            class:on={editorPrefs.wordCount}
+            onclick={() => editorPrefs.setWordCount(!editorPrefs.wordCount)}
+            aria-pressed={editorPrefs.wordCount}
+          >
+            {editorPrefs.wordCount ? 'On' : 'Off'}
+          </button>
+        </div>
+
+        <div class="setting-row">
+          <label class="setting-label" for="char-count-toggle">Character Count</label>
+          <button
+            id="char-count-toggle"
+            class="toggle-btn"
+            class:on={editorPrefs.charCount}
+            onclick={() => editorPrefs.setCharCount(!editorPrefs.charCount)}
+            aria-pressed={editorPrefs.charCount}
+          >
+            {editorPrefs.charCount ? 'On' : 'Off'}
+          </button>
+        </div>
+
+        <div class="setting-row">
+          <label class="setting-label" for="scroll-sync-toggle">Scroll Sync</label>
+          <button
+            id="scroll-sync-toggle"
+            class="toggle-btn"
+            class:on={editorPrefs.scrollSync}
+            onclick={() => editorPrefs.setScrollSync(!editorPrefs.scrollSync)}
+            aria-pressed={editorPrefs.scrollSync}
+          >
+            {editorPrefs.scrollSync ? 'On' : 'Off'}
+          </button>
+        </div>
+
+        <div class="setting-row">
+          <label class="setting-label" for="tab-size">Tab Size</label>
+          <select
+            id="tab-size"
+            class="text-input narrow"
+            value={editorPrefs.tabSize}
+            onchange={handleTabSize}
+          >
+            {#each TAB_SIZES as n (n)}
+              <option value={n}>{n}</option>
+            {/each}
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <label class="setting-label" for="keybindings">Keybindings</label>
+          <select
+            id="keybindings"
+            class="text-input narrow"
+            value={editorPrefs.keymap}
+            onchange={handleKeymap}
+          >
+            <option value="default">Default</option>
+            <option value="vim">Vim</option>
+          </select>
         </div>
       </section>
 
@@ -296,9 +391,14 @@
     transition: background 0.12s, border-color 0.12s, color 0.12s;
   }
 
-  .toggle-btn:hover {
+  .toggle-btn:hover:not(:disabled) {
     border-color: var(--accent);
     color: var(--text);
+  }
+
+  .toggle-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.85;
   }
 
   .toggle-btn.on {
@@ -341,6 +441,10 @@
   .text-input.wide {
     width: 100%;
     box-sizing: border-box;
+  }
+
+  .text-input.narrow {
+    width: 100px;
   }
 
   .text-input:focus {
