@@ -63,11 +63,15 @@
     const params = new URLSearchParams(window.location.search)
     const token = params.get('token')
     const errorParam = params.get('error')
+    const cloud = params.get('cloud')
+    const cloudProvider = params.get('provider')
 
-    if (token || errorParam) {
+    if (token || errorParam || cloud) {
       const url = new URL(window.location.href)
       url.searchParams.delete('token')
       url.searchParams.delete('error')
+      url.searchParams.delete('cloud')
+      url.searchParams.delete('provider')
       history.replaceState({}, '', url)
     }
 
@@ -77,6 +81,10 @@
 
     if (errorParam === 'auth_failed') {
       auth.setError('Sign in failed. Please try again.')
+    }
+
+    if (cloud === 'error' && cloudProvider) {
+      auth.setError(`Could not link ${cloudProvider}. Please try again.`)
     }
 
     auth.init()
