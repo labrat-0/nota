@@ -97,11 +97,14 @@ describe('folders', () => {
 
   it('persists folders and folderId across reload', async () => {
     const mod1 = await import('$lib/state/files.svelte');
+    await mod1.ready;
     const id = mod1.files.newFolder('Work');
     mod1.files.moveToFolder(mod1.files.list[0].id, id);
+    await mod1.whenPersisted();
 
     vi.resetModules();
     const mod2 = await import('$lib/state/files.svelte');
+    await mod2.ready;
     expect(mod2.files.folders.map(f => f.name)).toContain('Work');
     expect(mod2.files.list[0].folderId).toBe(mod2.files.folders[0].id);
   });
@@ -119,13 +122,25 @@ describe('folders', () => {
     expect(files.list.find(f => f.name === 'c.md')?.folderId).toBe(null);
   });
 
+  it('replaceFromSync builds an empty folder from .gitkeep but hides the placeholder', async () => {
+    const { files } = await import('$lib/state/files.svelte');
+    files.replaceFromSync([
+      { name: '.gitkeep', content: '', updatedAt: 1, handle: null, dirty: false, folderName: 'Empty' },
+      { name: 'a.md', content: 'a', updatedAt: 1, handle: null, dirty: false, folderName: null },
+    ]);
+    expect(files.folders.map(f => f.name)).toContain('Empty');
+    expect(files.list.map(f => f.name)).not.toContain('.gitkeep');
+    expect(files.list.map(f => f.name)).toContain('a.md');
+  });
+
   it('migrates legacy payload without folders/folderId', async () => {
     localStorage.setItem('nota-files', JSON.stringify({
       list: [{ id: 'a', name: 'old.md', content: '', dirty: false, updatedAt: 1 }],
       activeId: 'a',
     }));
-    const { files } = await import('$lib/state/files.svelte');
-    expect(files.folders).toEqual([]);
-    expect(files.list[0].folderId).toBe(null);
+    const mod = await import('$lib/state/files.svelte');
+    await mod.ready;
+    expect(mod.files.folders).toEqual([]);
+    expect(mod.files.list[0].folderId).toBe(null);
   });
 });
