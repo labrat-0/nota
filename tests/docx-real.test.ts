@@ -17,13 +17,13 @@ import { dirname, join } from 'node:path';
 const here = dirname(fileURLToPath(import.meta.url));
 
 describe('docx (real mammoth)', () => {
-  it('converts a real .docx fixture to markdown', async () => {
+  it('converts a real .docx fixture to HTML (the layer docx.ts now uses)', async () => {
     const buffer = readFileSync(join(here, 'fixtures', 'sample.docx'));
-    const result = await mammoth.convertToMarkdown({ buffer });
-    const md = result.value;
-    expect(md.length).toBeGreaterThan(0);
-    expect(md).toContain('Sample Heading');
-    expect(md).toContain('__bold__'); // mammoth emits __ for strong
-    expect(md).toContain('item one');
+    const result = await mammoth.convertToHtml({ buffer });
+    const html = result.value;
+    expect(html.length).toBeGreaterThan(0);
+    expect(html).toContain('Sample Heading');
+    expect(html).toContain('<strong'); // mammoth emits <strong> for bold
+    expect(html).toContain('item one');
   });
 });
