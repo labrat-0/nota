@@ -1,3 +1,5 @@
+import { loadString, saveString, removeKey } from '$lib/utils/storage'
+
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000'
 const TOKEN_KEY = 'nota-jwt'
 
@@ -30,20 +32,15 @@ export const auth = {
   setError(msg: string | null) { _auth.error = msg },
 
   setToken(token: string) {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(TOKEN_KEY, token)
-    }
+    saveString(TOKEN_KEY, token)
   },
 
   getToken(): string | null {
-    if (typeof localStorage === 'undefined') return null
-    return localStorage.getItem(TOKEN_KEY)
+    return loadString(TOKEN_KEY)
   },
 
   logout() {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.removeItem(TOKEN_KEY)
-    }
+    removeKey(TOKEN_KEY)
     _auth.user = null
   },
 

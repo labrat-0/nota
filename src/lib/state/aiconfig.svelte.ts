@@ -1,3 +1,5 @@
+import { loadJSON, saveJSON } from '$lib/utils/storage';
+
 export type AIProvider = 'anthropic' | 'openrouter' | 'openai' | 'custom';
 
 export interface AIConfig {
@@ -17,22 +19,13 @@ const DEFAULT_CONFIG: AIConfig = {
 };
 
 function loadFromStorage(): AIConfig {
-  if (typeof localStorage === 'undefined') return { ...DEFAULT_CONFIG };
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_CONFIG };
-    const parsed = JSON.parse(raw) as Partial<AIConfig>;
-    return { ...DEFAULT_CONFIG, ...parsed };
-  } catch {
-    return { ...DEFAULT_CONFIG };
-  }
+  return { ...DEFAULT_CONFIG, ...loadJSON<Partial<AIConfig>>(STORAGE_KEY, {}) };
 }
 
 const _config = $state<AIConfig>(loadFromStorage());
 
 function persist() {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ..._config }));
+  saveJSON(STORAGE_KEY, { ..._config });
 }
 
 export const aiconfig = {

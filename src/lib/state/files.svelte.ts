@@ -1,4 +1,5 @@
 import { nanoid } from '$lib/utils/nanoid';
+import { loadJSON, saveJSON } from '$lib/utils/storage';
 
 export interface FileEntry {
   id: string;
@@ -21,27 +22,21 @@ const initialFile: FileEntry = {
 };
 
 function loadFromStorage(): { list: FileEntry[]; activeId: string } {
-  if (typeof localStorage === 'undefined') return { list: [initialFile], activeId: initialFile.id }
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { list: [initialFile], activeId: initialFile.id }
-    const parsed = JSON.parse(raw) as { list: Omit<FileEntry, 'handle'>[]; activeId: string }
-    const list = parsed.list.map(f => ({ ...f, handle: null, updatedAt: f.updatedAt ?? Date.now() }))
-    return { list, activeId: parsed.activeId }
-  } catch {
+  const parsed = loadJSON<{ list: Omit<FileEntry, 'handle'>[]; activeId: string } | null>(STORAGE_KEY, null)
+  if (!parsed || !Array.isArray(parsed.list)) {
     return { list: [initialFile], activeId: initialFile.id }
   }
+  const list = parsed.list.map(f => ({ ...f, handle: null, updatedAt: f.updatedAt ?? Date.now() }))
+  return { list, activeId: parsed.activeId }
 }
 
 const _files = $state<{ list: FileEntry[]; activeId: string }>(loadFromStorage());
 
 function persist() {
-  if (typeof localStorage === 'undefined') return
-  const serializable = {
+  saveJSON(STORAGE_KEY, {
     list: _files.list.map(({ handle: _h, ...rest }) => rest),
     activeId: _files.activeId,
-  }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable))
+  })
 }
 
 export const files = {

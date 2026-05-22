@@ -1,7 +1,6 @@
 import { Hono } from 'hono'
 import type { AppVariables } from '../types'
-import { jwtMiddleware } from '../middleware/jwt'
-import { getUserByGithubId } from '../db/schema'
+import { jwtMiddleware, userMiddleware } from '../middleware/jwt'
 import { ensureRepo, listRepoFiles, getFileWithCommitTime, putFile, deleteFile } from '../lib/github'
 
 interface NotePayload {
@@ -13,11 +12,8 @@ interface NotePayload {
 export function syncRoutes(): Hono<{ Variables: AppVariables }> {
   const app = new Hono<{ Variables: AppVariables }>()
 
-  app.post('/', jwtMiddleware, async (c) => {
-    const { sub } = c.get('user')!
-    const db = c.get('db')!
-    const user = getUserByGithubId(db, Number(sub))
-    if (!user) return c.json({ error: 'unauthorized' }, 401)
+  app.post('/', jwtMiddleware, userMiddleware, async (c) => {
+    const user = c.get('dbUser')!
 
     const scope = user.github_token_scope ?? ''
     if (!scope.includes('repo')) {
@@ -81,13 +77,9 @@ export function syncRoutes(): Hono<{ Variables: AppVariables }> {
     }
   })
 
-  app.delete('/:filename', jwtMiddleware, async (c) => {
-    const { sub } = c.get('user')!
-    const db = c.get('db')!
+  app.delete('/:filename', jwtMiddleware, userMiddleware, async (c) => {
+    const user = c.get('dbUser')!
     const filename = c.req.param('filename')
-
-    const user = getUserByGithubId(db, Number(sub))
-    if (!user) return c.json({ error: 'unauthorized' }, 401)
 
     const scope = user.github_token_scope ?? ''
     if (!scope.includes('repo')) {
