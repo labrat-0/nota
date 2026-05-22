@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const mockGetToken = vi.fn(() => 'test-token')
+const mockGetToken = vi.fn((): string | null => 'test-token')
 const mockApiBase = 'http://localhost:3000'
 
 vi.mock('../src/lib/state/auth.svelte', () => ({
