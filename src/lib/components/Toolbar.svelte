@@ -175,11 +175,7 @@
 <header class="toolbar">
   <div class="toolbar-left">
     <span class="logo">
-      <svg class="logo-icon" viewBox="0 0 20 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <path d="M3 2h10l4 4v16a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-        <path d="M13 2v4h4" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-        <path d="M5 10h10M5 14h10M5 18h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-      </svg>
+      <img class="logo-img" src="/icons/icon_192x192.png" alt="Nota" width="20" height="20" />
       nota
     </span>
     <span class="logo-text-mobile">
@@ -192,7 +188,7 @@
     {/if}
   </div>
 
-  <div class="toolbar-right">
+  <div class="toolbar-center">
     {#if auth.user}
       <button
         class="btn-secondary sync-btn"
@@ -343,10 +339,6 @@
       {/if}
     </div>
 
-    <button class="btn-icon" onclick={() => theme.toggle()} aria-label="Toggle dark mode">
-      {theme.dark ? '☀️' : '🌙'}
-    </button>
-
     <button
       class="btn-icon"
       onclick={() => { showSettings = true; showInsertMenu = false; showExportMenu = false; showAccountMenu = false; }}
@@ -366,6 +358,19 @@
       style="display:none"
       onchange={handleDocxImport}
     />
+  </div>
+
+  <div class="toolbar-right">
+    <button class="btn-icon" onclick={() => location.reload()} title="Refresh page" aria-label="Refresh page">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M23 4v6h-6"/>
+        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+      </svg>
+    </button>
+
+    <button class="btn-icon" onclick={() => theme.toggle()} aria-label="Toggle dark mode">
+      {theme.dark ? '☀️' : '🌙'}
+    </button>
 
     <div class="menu-wrapper">
       {#if auth.user}
@@ -469,11 +474,16 @@
     flex-shrink: 0;
   }
 
-  .toolbar-left, .toolbar-right {
+  .toolbar-left, .toolbar-center, .toolbar-right {
     display: flex;
     align-items: center;
     gap: 0.6rem;
   }
+
+  /* Left and right zones share the slack so the center group sits centered. */
+  .toolbar-left { flex: 1; justify-content: flex-start; min-width: 0; }
+  .toolbar-center { flex-wrap: wrap; justify-content: center; }
+  .toolbar-right { flex: 1; justify-content: flex-end; }
 
   .logo {
     display: flex;
@@ -485,9 +495,10 @@
     color: var(--text);
   }
 
-  .logo-icon {
-    width: 16px;
-    height: 16px;
+  .logo-img {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
     flex-shrink: 0;
   }
 
