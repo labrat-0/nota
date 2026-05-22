@@ -187,7 +187,7 @@
                   />
                 </div>
               {:else}
-                <div class="folder-header">
+                <div class="folder-header" style={folder.color ? `border-left:2px solid ${folder.color}` : 'border-left:2px solid transparent'}>
                   <button
                     class="folder-toggle"
                     onclick={() => toggleFolderCollapse(folder.id)}
@@ -196,7 +196,7 @@
                   >
                     <span class="sb-arrow" class:open={!collapsedFolders.has(folder.id)}>▸</span>
                     <span class="folder-icon" style={folder.color ? `color:${folder.color}` : ''}>📁</span>
-                    <span class="folder-name">{folder.name}</span>
+                    <span class="folder-name" style={folder.color ? `color:${folder.color}` : ''}>{folder.name}</span>
                     <span class="folder-count">{children.length}</span>
                   </button>
                   <button
@@ -322,9 +322,9 @@
   .folder-count { font-size: 0.6rem; color: var(--text-faint); }
   .folder-action {
     background: none; border: none; cursor: pointer; padding: 0 0.25rem;
-    display: none; align-items: center;
+    display: inline-flex; align-items: center; opacity: 0.5;
   }
-  .folder-header:hover .folder-action { display: inline-flex; }
+  .folder-header:hover .folder-action { opacity: 1; }
   .color-dot {
     width: 0.7rem; height: 0.7rem; border-radius: 50%;
     border: 1px solid var(--border); display: inline-block;
