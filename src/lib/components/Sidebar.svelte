@@ -2,36 +2,23 @@
 <script lang="ts">
   import { files, type FileEntry } from '$lib/state/files.svelte';
   import { layout } from '$lib/state/layout.svelte';
-  import { auth, type CloudProvider } from '$lib/state/auth.svelte';
-  import { openFile } from '$lib/utils/fsa';
   import { deleteNote, DeleteError } from '$lib/utils/delete';
-  import { syncAndReplace, SyncError } from '$lib/utils/sync';
-  import {
-    uploadFile, unlink, beginLink, CloudError,
-    CLOUD_PROVIDERS, PROVIDER_LABELS, PROVIDER_ICONS,
-  } from '$lib/utils/cloud';
-  import CloudPicker from '$lib/components/CloudPicker.svelte';
+
+  // Optional folder colors — neutral (null) by default.
+  const FOLDER_COLORS = ['#e0a23a', '#4ec98a', '#6ea8fe', '#d782e0', '#e05252', '#9aa3b2'];
 
   let renamingId: string | null = $state(null);
   let renameValue = $state('');
   let renamingFolderId: string | null = $state(null);
   let folderRenameValue = $state('');
   let collapsedFolders = $state<Set<string>>(new Set());
+  let colorPickerFor = $state<string | null>(null);
   let draggedId: string | null = $state(null);
   let dragOverTarget = $state<string | null>(null); // folder id, or '__unfiled__'
   let deleteError: string | null = $state(null);
   let deletingId: string | null = $state(null);
   let sessionSaved = $state(false);
   let sessionSavedTimer: ReturnType<typeof setTimeout> | undefined;
-
-  type SyncState = 'idle' | 'syncing' | 'success' | 'error';
-  let ghSync = $state<SyncState>('idle');
-  let ghErr = $state<string | null>(null);
-
-  // Per-provider save/import busy + error state.
-  let busyProvider = $state<CloudProvider | 'github' | null>(null);
-  let cloudErr = $state<{ provider: CloudProvider; message: string } | null>(null);
-  let importProvider = $state<CloudProvider | null>(null);
 
   function startRename(id: string, name: string) { renamingId = id; renameValue = name; }
   function commitRename() {
@@ -70,18 +57,22 @@
     collapsedFolders = next;
   }
 
+  function collapseAll() {
+    const allCollapsed = files.folders.length > 0 && files.folders.every(f => collapsedFolders.has(f.id));
+    collapsedFolders = allCollapsed ? new Set() : new Set(files.folders.map(f => f.id));
+  }
+
+  function setColor(id: string, color: string | null) {
+    files.setFolderColor(id, color);
+    colorPickerFor = null;
+  }
+
   function onDragStart(id: string) { draggedId = id; }
   function onDragEnd() { draggedId = null; dragOverTarget = null; }
   function onDrop(folderId: string | null) {
     if (draggedId) files.moveToFolder(draggedId, folderId);
     draggedId = null;
     dragOverTarget = null;
-  }
-
-  async function handleOpen() {
-    const result = await openFile();
-    if (!result) return;
-    files.addFile({ name: result.name, content: result.content, handle: result.handle, dirty: false });
   }
 
   async function handleDelete(id: string, filename: string) {
@@ -112,180 +103,21 @@
     }
     files.deleteActive();
   }
-
-  async function runGithubSync() {
-    if (ghSync === 'syncing') return;
-    ghSync = 'syncing'; ghErr = null;
-    try {
-      await syncAndReplace();
-      ghSync = 'success';
-      setTimeout(() => { ghSync = 'idle'; }, 1800);
-    } catch (err) {
-      ghSync = 'error';
-      ghErr = err instanceof SyncError ? err.message : 'Sync failed';
-    }
-  }
-
-  async function saveToCloud(provider: CloudProvider) {
-    const active = files.activeFile;
-    if (!active) return;
-    if (busyProvider) return;
-    busyProvider = provider;
-    cloudErr = null;
-    try {
-      const opts: { repo?: string; branch?: string } = {};
-      if (provider === 'bitbucket') {
-        const repo = prompt('Bitbucket repo (workspace/repo):');
-        if (!repo) { busyProvider = null; return; }
-        opts.repo = repo;
-      }
-      await uploadFile(provider, active.name, active.content, opts);
-    } catch (err) {
-      cloudErr = { provider, message: err instanceof CloudError ? err.message : 'Save failed' };
-    } finally {
-      busyProvider = null;
-    }
-  }
-
-  async function linkProvider(provider: CloudProvider) {
-    cloudErr = null;
-    try {
-      const url = await beginLink(provider);
-      window.location.href = url;
-    } catch (err) {
-      cloudErr = { provider, message: err instanceof CloudError ? err.message : 'Could not start link flow' };
-    }
-  }
-
-  async function disconnect(provider: CloudProvider) {
-    if (!confirm(`Disconnect ${PROVIDER_LABELS[provider]}?`)) return;
-    try {
-      await unlink(provider);
-      // Optimistic local update; /me re-fetch on next init would also clear it.
-      if (auth.user) auth.user.connected[provider] = false;
-    } catch (err) {
-      cloudErr = { provider, message: err instanceof CloudError ? err.message : 'Disconnect failed' };
-    }
-  }
-
-  const isLinked = (p: CloudProvider) => !!auth.user?.connected?.[p];
-  const githubLinked = $derived(!!auth.user);
-  const githubCanSync = $derived(!!auth.user?.has_repo_scope);
 </script>
 
 <div class="sidebar">
   <div class="sidebar-scroll">
-    <!-- SERVICES -->
-    <section class="sb-section">
-      <button class="sb-header" onclick={() => layout.toggleSection('services')} aria-expanded={layout.sectionOpen.services}>
-        <span class="sb-arrow" class:open={layout.sectionOpen.services}>▸</span>
-        <span class="sb-label">Services</span>
-      </button>
-      {#if layout.sectionOpen.services}
-        <div class="sb-rows">
-          <div class="sb-row">
-            <span class="sb-row-icon">⎇</span>
-            <span class="sb-row-name">GitHub</span>
-            {#if githubLinked}
-              <span class="sb-badge linked">Linked</span>
-            {:else}
-              <a class="sb-link" href={auth.signInUrl}>Link</a>
-            {/if}
-          </div>
-          {#each CLOUD_PROVIDERS as p (p)}
-            <div class="sb-row">
-              <span class="sb-row-icon">{PROVIDER_ICONS[p]}</span>
-              <span class="sb-row-name">{PROVIDER_LABELS[p]}</span>
-              {#if !auth.user}
-                <span class="sb-hint">sign in first</span>
-              {:else if isLinked(p)}
-                <span class="sb-badge linked">Linked</span>
-                <button class="sb-tiny" onclick={() => disconnect(p)} title="Disconnect">✕</button>
-              {:else}
-                <button class="sb-link sb-link-btn" onclick={() => linkProvider(p)}>Link</button>
-              {/if}
-            </div>
-          {/each}
-        </div>
-      {/if}
-    </section>
-
-    <!-- IMPORT FROM -->
-    <section class="sb-section">
-      <button class="sb-header" onclick={() => layout.toggleSection('importFrom')} aria-expanded={layout.sectionOpen.importFrom}>
-        <span class="sb-arrow" class:open={layout.sectionOpen.importFrom}>▸</span>
-        <span class="sb-label">Import From</span>
-      </button>
-      {#if layout.sectionOpen.importFrom}
-        <div class="sb-rows">
-          <button
-            class="sb-row sb-row-btn"
-            onclick={runGithubSync}
-            disabled={!githubCanSync || ghSync === 'syncing'}
-            title={githubCanSync ? 'Pull notes from GitHub' : 'Sign in with repo access to import'}
-          >
-            <span class="sb-row-icon">⎇</span>
-            <span class="sb-row-name">GitHub</span>
-          </button>
-          {#each CLOUD_PROVIDERS as p (p)}
-            <button
-              class="sb-row sb-row-btn"
-              onclick={() => { importProvider = p; }}
-              disabled={!isLinked(p)}
-              title={isLinked(p) ? `Import a file from ${PROVIDER_LABELS[p]}` : 'Link this service first'}
-            >
-              <span class="sb-row-icon">{PROVIDER_ICONS[p]}</span>
-              <span class="sb-row-name">{PROVIDER_LABELS[p]}</span>
-            </button>
-          {/each}
-        </div>
-      {/if}
-    </section>
-
-    <!-- SAVE TO -->
-    <section class="sb-section">
-      <button class="sb-header" onclick={() => layout.toggleSection('saveTo')} aria-expanded={layout.sectionOpen.saveTo}>
-        <span class="sb-arrow" class:open={layout.sectionOpen.saveTo}>▸</span>
-        <span class="sb-label">Save To</span>
-      </button>
-      {#if layout.sectionOpen.saveTo}
-        <div class="sb-rows">
-          <button
-            class="sb-row sb-row-btn"
-            onclick={runGithubSync}
-            disabled={!githubCanSync || ghSync === 'syncing'}
-            title={githubCanSync ? 'Push notes to GitHub' : 'Sign in with repo access to save'}
-          >
-            <span class="sb-row-icon">⎇</span>
-            <span class="sb-row-name">GitHub</span>
-            {#if ghSync === 'syncing'}<span class="sb-badge">…</span>
-            {:else if ghSync === 'success'}<span class="sb-badge linked">✓</span>
-            {:else if ghSync === 'error'}<span class="sb-badge err">!</span>{/if}
-          </button>
-          {#each CLOUD_PROVIDERS as p (p)}
-            <button
-              class="sb-row sb-row-btn"
-              onclick={() => saveToCloud(p)}
-              disabled={!isLinked(p) || !files.activeFile || busyProvider === p}
-              title={isLinked(p) ? `Save the active note to ${PROVIDER_LABELS[p]}` : 'Link this service first'}
-            >
-              <span class="sb-row-icon">{PROVIDER_ICONS[p]}</span>
-              <span class="sb-row-name">{PROVIDER_LABELS[p]}</span>
-              {#if busyProvider === p}<span class="sb-badge">…</span>{/if}
-            </button>
-          {/each}
-        </div>
-        {#if ghErr}<div class="sb-inline-err">GitHub: {ghErr}</div>{/if}
-        {#if cloudErr}<div class="sb-inline-err">{PROVIDER_LABELS[cloudErr.provider]}: {cloudErr.message}</div>{/if}
-      {/if}
-    </section>
-
     <!-- DOCUMENTS -->
     <section class="sb-section">
-      <button class="sb-header" onclick={() => layout.toggleSection('documents')} aria-expanded={layout.sectionOpen.documents}>
-        <span class="sb-arrow" class:open={layout.sectionOpen.documents}>▸</span>
-        <span class="sb-label">Documents</span>
-      </button>
+      <div class="sb-header-row">
+        <button class="sb-header" onclick={() => layout.toggleSection('documents')} aria-expanded={layout.sectionOpen.documents}>
+          <span class="sb-arrow" class:open={layout.sectionOpen.documents}>▸</span>
+          <span class="sb-label">Documents</span>
+        </button>
+        {#if files.folders.length > 0}
+          <button class="sb-action" onclick={collapseAll} title="Collapse / expand all folders" aria-label="Collapse all folders">⤢</button>
+        {/if}
+      </div>
       {#if layout.sectionOpen.documents}
         {#snippet fileRow(file: FileEntry)}
           {#if renamingId === file.id}
@@ -363,9 +195,17 @@
                     title="Double-click to rename"
                   >
                     <span class="sb-arrow" class:open={!collapsedFolders.has(folder.id)}>▸</span>
-                    <span class="folder-icon">📁</span>
+                    <span class="folder-icon" style={folder.color ? `color:${folder.color}` : ''}>📁</span>
                     <span class="folder-name">{folder.name}</span>
                     <span class="folder-count">{children.length}</span>
+                  </button>
+                  <button
+                    class="folder-action"
+                    onclick={() => colorPickerFor = colorPickerFor === folder.id ? null : folder.id}
+                    title="Folder color"
+                    aria-label="Set color for {folder.name}"
+                  >
+                    <span class="color-dot" style={folder.color ? `background:${folder.color}` : ''}></span>
                   </button>
                   <button
                     class="file-delete folder-delete"
@@ -374,6 +214,20 @@
                     aria-label="Delete folder {folder.name}"
                   >✕</button>
                 </div>
+                {#if colorPickerFor === folder.id}
+                  <div class="color-picker">
+                    {#each FOLDER_COLORS as c (c)}
+                      <button
+                        class="swatch"
+                        style="background:{c}"
+                        class:sel={folder.color === c}
+                        onclick={() => setColor(folder.id, c)}
+                        aria-label="Color {c}"
+                      ></button>
+                    {/each}
+                    <button class="swatch none" class:sel={!folder.color} onclick={() => setColor(folder.id, null)} title="No color" aria-label="No color">✕</button>
+                  </div>
+                {/if}
               {/if}
               {#if !collapsedFolders.has(folder.id)}
                 <div class="folder-children">
@@ -421,13 +275,8 @@
     <button class="foot-btn danger" onclick={deleteActiveDoc} disabled={!files.activeFile}>
       🗑 Delete Document
     </button>
-    <button class="foot-btn ghost" onclick={handleOpen}>Open from disk…</button>
   </div>
 </div>
-
-{#if importProvider}
-  <CloudPicker provider={importProvider} onClose={() => importProvider = null} />
-{/if}
 
 <style>
   .sidebar {
@@ -453,45 +302,6 @@
     transition: transform 0.15s ease;
   }
   .sb-arrow.open { transform: rotate(90deg); }
-  .sb-rows { display: flex; flex-direction: column; padding: 0 0.4rem 0.4rem; }
-  .sb-row, .sb-row-btn {
-    display: flex; align-items: center; gap: 0.4rem;
-    padding: 0.3rem 0.5rem; border: none; border-radius: 4px;
-    background: none; color: var(--text);
-    font-size: 0.75rem; text-align: left; cursor: default;
-  }
-  .sb-row-btn { cursor: pointer; }
-  .sb-row-btn:hover:not(:disabled) { background: var(--bg-surface); }
-  .sb-row-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .sb-row-icon { width: 1rem; text-align: center; color: var(--text-muted); font-size: 0.85rem; }
-  .sb-row-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sb-badge {
-    font-size: 0.6rem; font-weight: 600;
-    text-transform: uppercase; letter-spacing: 0.04em;
-    color: var(--text-muted); background: var(--bg-surface);
-    border: 1px solid var(--border);
-    padding: 0.05rem 0.35rem; border-radius: 3px;
-  }
-  .sb-badge.linked {
-    color: var(--accent); border-color: var(--accent); background: var(--accent-bg);
-  }
-  .sb-badge.err { color: var(--danger, #e05252); border-color: var(--danger, #e05252); }
-  .sb-link {
-    color: var(--accent); text-decoration: none; font-size: 0.7rem; font-weight: 500;
-  }
-  .sb-link:hover { text-decoration: underline; }
-  .sb-link-btn {
-    background: none; border: none; padding: 0; cursor: pointer;
-    font-family: inherit;
-  }
-  .sb-hint { font-size: 0.6rem; color: var(--text-faint); font-style: italic; }
-  .sb-tiny {
-    background: none; border: none; cursor: pointer;
-    color: var(--text-faint); font-size: 0.65rem;
-    padding: 0 0.2rem; border-radius: 3px;
-  }
-  .sb-tiny:hover { color: var(--danger, #e05252); }
-  .sb-inline-err { font-size: 0.65rem; color: var(--danger, #e05252); padding: 0.2rem 0.7rem 0.4rem; }
 
   .file-list { padding: 0 0.4rem 0.5rem; }
   .folder { border-radius: 4px; margin-bottom: 0.1rem; }
@@ -510,6 +320,37 @@
   .folder-icon { font-size: 0.8rem; }
   .folder-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
   .folder-count { font-size: 0.6rem; color: var(--text-faint); }
+  .folder-action {
+    background: none; border: none; cursor: pointer; padding: 0 0.25rem;
+    display: none; align-items: center;
+  }
+  .folder-header:hover .folder-action { display: inline-flex; }
+  .color-dot {
+    width: 0.7rem; height: 0.7rem; border-radius: 50%;
+    border: 1px solid var(--border); display: inline-block;
+    background: var(--bg-surface);
+  }
+  .color-picker {
+    display: flex; flex-wrap: wrap; gap: 0.3rem;
+    padding: 0.35rem 0.5rem 0.45rem 1.4rem;
+  }
+  .swatch {
+    width: 1rem; height: 1rem; border-radius: 50%;
+    border: 1px solid var(--border); cursor: pointer; padding: 0;
+  }
+  .swatch.sel { outline: 2px solid var(--text); outline-offset: 1px; }
+  .swatch.none {
+    background: var(--bg-surface); color: var(--text-faint);
+    font-size: 0.6rem; line-height: 1; display: grid; place-items: center;
+  }
+  .sb-header-row { display: flex; align-items: center; }
+  .sb-header-row .sb-header { width: auto; flex: 1; }
+  .sb-action {
+    background: none; border: none; cursor: pointer;
+    color: var(--text-faint); font-size: 0.8rem;
+    padding: 0 0.6rem; margin-left: auto;
+  }
+  .sb-action:hover { color: var(--text); }
   .folder-delete { margin-right: 0.2rem; }
   .folder-header:hover .folder-delete { display: inline-block; }
   .folder-children { padding-left: 0.7rem; }
@@ -591,9 +432,5 @@
   .foot-btn.danger { color: #ff5555; }
   .foot-btn.danger:hover:not(:disabled) {
     background: rgba(255,85,85,0.1); border-color: #ff5555; color: #ff5555;
-  }
-  .foot-btn.ghost {
-    background: none; color: var(--text-muted);
-    border-color: var(--border-subtle); font-size: 0.68rem;
   }
 </style>
