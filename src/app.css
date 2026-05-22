@@ -8,8 +8,9 @@
   --text: #111827;
   --text-muted: #6b7280;
   --text-faint: #9ca3af;
-  --accent: #7c3aed;
-  --accent-bg: #ede9fe;
+  --accent: #111827;
+  --accent-bg: #f3f4f6;
+  --accent-fg: #ffffff;
   --code-bg: #f3f4f6;
   --code-text: #059669;
   --sidebar-width: 180px;
@@ -27,8 +28,9 @@ html.dark {
   --text: #e8eaf0;
   --text-muted: #94a3b8;
   --text-faint: #5a6478;
-  --accent: #818cf8;
-  --accent-bg: #1e1b4b;
+  --accent: #e8eaf0;
+  --accent-bg: #27272a;
+  --accent-fg: #0f0f13;
   --code-bg: #0a0a0e;
   --code-text: #34d399;
 }

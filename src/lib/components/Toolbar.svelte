@@ -920,7 +920,7 @@
   }
   .sheet-close {
     width: 100%; margin-top: 0.4rem; padding: 0.8rem;
-    border: none; border-radius: 8px; background: var(--accent); color: #fff;
+    border: none; border-radius: 8px; background: var(--accent); color: var(--accent-fg);
     font-size: 0.9rem; font-weight: 600; cursor: pointer;
   }
 

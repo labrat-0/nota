@@ -324,7 +324,7 @@
     margin-left: auto;
     padding: 0.3rem 0.8rem;
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-fg);
     border: none;
     border-radius: 4px;
     font-size: 0.75rem;
