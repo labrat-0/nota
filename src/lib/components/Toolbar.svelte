@@ -2,13 +2,20 @@
   import { theme } from '$lib/state/theme.svelte';
   import { files } from '$lib/state/files.svelte';
   import { focus } from '$lib/state/focus.svelte';
-  import { auth } from '$lib/state/auth.svelte';
+  import { auth, type CloudProvider } from '$lib/state/auth.svelte';
   import { convertDocxToMarkdown } from '$lib/utils/docx';
   import { exportToFormat, type ExportFormat, ExportError } from '$lib/utils/export';
   import { exportAsPdf, PdfError } from '$lib/utils/pdf';
+  import { openFile } from '$lib/utils/fsa';
+  import {
+    uploadFile, CloudError,
+    CLOUD_PROVIDERS, PROVIDER_LABELS, PROVIDER_ICONS,
+  } from '$lib/utils/cloud';
   import AIModal from '$lib/components/AIModal.svelte';
   import TableEditor from '$lib/components/TableEditor.svelte';
   import SettingsModal from '$lib/components/SettingsModal.svelte';
+  import CloudPicker from '$lib/components/CloudPicker.svelte';
+  import ConnectModal from '$lib/components/ConnectModal.svelte';
   import { syncAndReplace, SyncError } from '$lib/utils/sync';
 
   let fileInput: HTMLInputElement;
@@ -16,20 +23,61 @@
   let showTableEditor = $state(false);
   let showMoreMenu = $state(false);
   let showExportMenu = $state(false);
+  let showImportMenu = $state(false);
   let showAccountMenu = $state(false);
   let showSettings = $state(false);
+  let showConnect = $state(false);
   let exportError = $state<string | null>(null);
   let importToast = $state<string | null>(null);
   let importToastTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // Cloud import/save state.
+  let importProvider = $state<CloudProvider | null>(null);
+  let busyProvider = $state<CloudProvider | null>(null);
+  let cloudErr = $state<{ provider: CloudProvider; message: string } | null>(null);
+  const isLinked = (p: CloudProvider) => !!auth.user?.connected?.[p];
 
   type SyncState = 'idle' | 'syncing' | 'success' | 'error'
   let syncState = $state<SyncState>('idle')
   let syncError = $state<string | null>(null)
 
+  function closeMenus() {
+    showMoreMenu = false; showExportMenu = false; showImportMenu = false; showAccountMenu = false;
+  }
+
   function toggleAccountMenu() {
     showAccountMenu = !showAccountMenu
     showMoreMenu = false
     showExportMenu = false
+    showImportMenu = false
+  }
+
+  async function handleOpenDisk() {
+    showImportMenu = false;
+    const result = await openFile();
+    if (!result) return;
+    files.addFile({ name: result.name, content: result.content, handle: result.handle, dirty: false });
+  }
+
+  async function saveToCloud(provider: CloudProvider) {
+    const active = files.activeFile;
+    if (!active || busyProvider) return;
+    showExportMenu = false;
+    busyProvider = provider;
+    cloudErr = null;
+    try {
+      const opts: { repo?: string } = {};
+      if (provider === 'bitbucket') {
+        const repo = prompt('Bitbucket repo (workspace/repo):');
+        if (!repo) { busyProvider = null; return; }
+        opts.repo = repo;
+      }
+      await uploadFile(provider, active.name, active.content, opts);
+    } catch (err) {
+      cloudErr = { provider, message: err instanceof CloudError ? err.message : 'Save failed' };
+    } finally {
+      busyProvider = null;
+    }
   }
 
   async function handleSync() {
@@ -84,16 +132,14 @@
 
   function handleWindowClick(e: MouseEvent) {
     if (!(e.target as HTMLElement).closest('.menu-wrapper')) {
-      showMoreMenu = false;
-      showExportMenu = false;
-      showAccountMenu = false;
+      closeMenus();
     }
   }
 
   async function handleDocxImport(e: Event) {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
-    showMoreMenu = false;
+    showImportMenu = false;
     const md = await convertDocxToMarkdown(file);
     const newName = file.name.replace(/\.docx$/i, '.md');
     files.addFile({ name: newName, content: md, handle: null, dirty: true });
@@ -165,19 +211,45 @@
       </svg>
     </button>
 
-    <button
-      class="btn-secondary import-btn"
-      onclick={() => fileInput.click()}
-      title="Import a .docx file"
-      aria-label="Import document"
-    >
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-        <polyline points="17 8 12 3 7 8"/>
-        <line x1="12" y1="3" x2="12" y2="15"/>
-      </svg>
-      Import
-    </button>
+    <div class="menu-wrapper">
+      <button
+        class="btn-secondary import-btn"
+        onclick={() => { showImportMenu = !showImportMenu; showExportMenu = false; showMoreMenu = false; showAccountMenu = false; }}
+        title="Import a document"
+        aria-label="Import document"
+        aria-haspopup="menu"
+        aria-expanded={showImportMenu}
+      >
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        Import ▾
+      </button>
+      {#if showImportMenu}
+        <div class="menu-dropdown" role="menu">
+          <button onclick={handleOpenDisk} class="menu-option">From disk…</button>
+          <button onclick={() => { fileInput.click(); }} class="menu-option">Import .docx…</button>
+          {#if auth.user}
+            <div class="menu-divider"></div>
+            <span class="menu-heading">From cloud</span>
+            {#each CLOUD_PROVIDERS as p (p)}
+              <button
+                onclick={() => { importProvider = p; showImportMenu = false; }}
+                class="menu-option"
+                disabled={!isLinked(p)}
+                title={isLinked(p) ? `Import from ${PROVIDER_LABELS[p]}` : 'Link this service first'}
+              >
+                {PROVIDER_ICONS[p]} {PROVIDER_LABELS[p]}
+              </button>
+            {/each}
+          {/if}
+          <div class="menu-divider"></div>
+          <button onclick={() => { showConnect = true; showImportMenu = false; }} class="menu-option">+ Connect service…</button>
+        </div>
+      {/if}
+    </div>
 
     <button
       class="btn-secondary ai-btn"
@@ -210,6 +282,20 @@
           <button onclick={() => handleExport('docx')} class="menu-option">DOCX (Word)</button>
           <button onclick={() => handleExport('epub')} class="menu-option">EPUB (eBook)</button>
           <button onclick={() => handleExport('rst')} class="menu-option">RST (reStructuredText)</button>
+          {#if auth.user}
+            <div class="menu-divider"></div>
+            <span class="menu-heading">Save to cloud</span>
+            {#each CLOUD_PROVIDERS as p (p)}
+              <button
+                onclick={() => saveToCloud(p)}
+                class="menu-option"
+                disabled={!isLinked(p) || busyProvider === p}
+                title={isLinked(p) ? `Save to ${PROVIDER_LABELS[p]}` : 'Link this service first'}
+              >
+                {PROVIDER_ICONS[p]} {PROVIDER_LABELS[p]}{busyProvider === p ? ' …' : ''}
+              </button>
+            {/each}
+          {/if}
         </div>
       {/if}
     </div>
@@ -299,6 +385,8 @@
               <span class="menu-notice">Repo access needed — <a href={auth.signInUrl} class="sync-reconnect">Reconnect</a></span>
             {/if}
             <div class="menu-divider"></div>
+            <button onclick={() => { showConnect = true; showAccountMenu = false; }} class="menu-option">Connect services…</button>
+            <div class="menu-divider"></div>
             <button onclick={() => { auth.logout(); showAccountMenu = false; }} class="menu-option">Sign Out</button>
           </div>
         {/if}
@@ -333,6 +421,21 @@
 
 {#if showTableEditor}
   <TableEditor onClose={() => showTableEditor = false} />
+{/if}
+
+{#if importProvider}
+  <CloudPicker provider={importProvider} onClose={() => importProvider = null} />
+{/if}
+
+{#if showConnect}
+  <ConnectModal onClose={() => showConnect = false} />
+{/if}
+
+{#if cloudErr}
+  <div class="import-toast" role="status">
+    <span>{PROVIDER_LABELS[cloudErr.provider]}: {cloudErr.message}</span>
+    <button class="toast-dismiss" onclick={() => cloudErr = null} aria-label="Dismiss">✕</button>
+  </div>
 {/if}
 
 <style>

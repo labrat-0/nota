@@ -326,6 +326,41 @@ describe('POST /sync', () => {
     expect(res.status).toBe(200)
     expect(mockEnsureRepo).toHaveBeenCalledTimes(1)
   })
+
+  it('pushes a foldered note to its subdirectory path', async () => {
+    makeUser()
+    const token = await makeToken()
+    mockListRepoFiles.mockImplementation(async () => [])
+    const payload = [{ name: 'note.md', folder: 'Work', content: '# Hi', updatedAt: 1000 }]
+    const res = await app.request('/sync', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    expect(res.status).toBe(200)
+    expect(mockPutFile).toHaveBeenCalledTimes(1)
+    // putFile(token, login, path, content, sha) — path is arg index 2
+    expect(mockPutFile.mock.calls[0][2]).toBe('Work/note.md')
+    const body = await res.json() as Array<{ name: string; folder: string | null }>
+    expect(body[0]).toMatchObject({ name: 'note.md', folder: 'Work' })
+  })
+
+  it('splits a remote subdirectory path into name + folder', async () => {
+    makeUser()
+    const token = await makeToken()
+    mockListRepoFiles.mockImplementation(async () => [{ name: 'Work/remote.md', sha: 'abc' }])
+    mockGetFileWithCommitTime.mockImplementation(async (_t, _l, name, sha) => ({
+      name, sha, content: '# R', remoteCommitTime: 2000,
+    }))
+    const res = await app.request('/sync', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: '[]',
+    })
+    expect(res.status).toBe(200)
+    const body = await res.json() as Array<{ name: string; folder: string | null; content: string }>
+    expect(body[0]).toMatchObject({ name: 'remote.md', folder: 'Work', content: '# R' })
+  })
 })
 
 describe('POST /export', () => {
