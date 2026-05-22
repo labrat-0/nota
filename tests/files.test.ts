@@ -15,6 +15,23 @@ describe('files state', () => {
     expect(files.activeId).toBe(files.list[0].id);
   });
 
+  it('isPristineDefault is true on a clean install, false after edits', async () => {
+    localStorage.clear();
+    vi.resetModules();
+    const { files } = await import('$lib/state/files.svelte');
+    expect(files.isPristineDefault()).toBe(true);
+    files.updateContent('# changed');
+    expect(files.isPristineDefault()).toBe(false);
+  });
+
+  it('isPristineDefault is false with more than one file', async () => {
+    localStorage.clear();
+    vi.resetModules();
+    const { files } = await import('$lib/state/files.svelte');
+    files.newFile();
+    expect(files.isPristineDefault()).toBe(false);
+  });
+
   it('newFile adds a file and makes it active', async () => {
     const { files } = await import('$lib/state/files.svelte');
     const before = files.list.length;
