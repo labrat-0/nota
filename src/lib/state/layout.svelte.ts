@@ -2,6 +2,8 @@
 // Sidebar section open/closed state is persisted to localStorage so the
 // sidebar looks the same on next load.
 
+import { loadJSON, saveJSON } from '$lib/utils/storage';
+
 export type SidebarSection = 'services' | 'importFrom' | 'saveTo' | 'documents';
 
 const SECTION_STORAGE_KEY = 'nota-sidebar-sections';
@@ -14,20 +16,13 @@ const SECTION_DEFAULTS: Record<SidebarSection, boolean> = {
 };
 
 function loadSections(): Record<SidebarSection, boolean> {
-  if (typeof localStorage === 'undefined') return { ...SECTION_DEFAULTS };
-  try {
-    const raw = localStorage.getItem(SECTION_STORAGE_KEY);
-    if (!raw) return { ...SECTION_DEFAULTS };
-    const parsed = JSON.parse(raw) as Partial<Record<SidebarSection, boolean>>;
-    return {
-      services: parsed.services ?? SECTION_DEFAULTS.services,
-      importFrom: parsed.importFrom ?? SECTION_DEFAULTS.importFrom,
-      saveTo: parsed.saveTo ?? SECTION_DEFAULTS.saveTo,
-      documents: parsed.documents ?? SECTION_DEFAULTS.documents,
-    };
-  } catch {
-    return { ...SECTION_DEFAULTS };
-  }
+  const parsed = loadJSON<Partial<Record<SidebarSection, boolean>>>(SECTION_STORAGE_KEY, {});
+  return {
+    services: parsed.services ?? SECTION_DEFAULTS.services,
+    importFrom: parsed.importFrom ?? SECTION_DEFAULTS.importFrom,
+    saveTo: parsed.saveTo ?? SECTION_DEFAULTS.saveTo,
+    documents: parsed.documents ?? SECTION_DEFAULTS.documents,
+  };
 }
 
 const _layout = $state<{
@@ -43,8 +38,7 @@ const _layout = $state<{
 });
 
 function persistSections() {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.setItem(SECTION_STORAGE_KEY, JSON.stringify(_layout.sectionOpen));
+  saveJSON(SECTION_STORAGE_KEY, _layout.sectionOpen);
 }
 
 export const layout = {

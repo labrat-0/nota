@@ -1,16 +1,14 @@
 import { Hono } from 'hono'
 import type { AppVariables } from '../types'
-import { jwtMiddleware } from '../middleware/jwt'
-import { getUserByGithubId, listConnectedProviders, type CloudProvider } from '../db/schema'
+import { jwtMiddleware, userMiddleware } from '../middleware/jwt'
+import { listConnectedProviders, type CloudProvider } from '../db/schema'
 
 export function meRoutes(): Hono<{ Variables: AppVariables }> {
   const app = new Hono<{ Variables: AppVariables }>()
 
-  app.get('/', jwtMiddleware, (c) => {
-    const { sub } = c.get('user')!
+  app.get('/', jwtMiddleware, userMiddleware, (c) => {
     const db = c.get('db')!
-    const user = getUserByGithubId(db, Number(sub))
-    if (!user) return c.json({ error: 'unauthorized' }, 401)
+    const user = c.get('dbUser')!
     const linked = listConnectedProviders(db, user.id)
     const connected: Record<CloudProvider, boolean> = {
       dropbox: linked.includes('dropbox'),

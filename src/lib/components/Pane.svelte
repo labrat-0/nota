@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { loadString, saveString } from '$lib/utils/storage';
 
   interface Props {
     open: boolean;
@@ -21,8 +22,8 @@
   let dragging = $state(false);
 
   $effect(() => {
-    if (resizable && typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem(STORAGE_KEY);
+    if (resizable) {
+      const saved = loadString(STORAGE_KEY);
       if (saved) customWidth = saved;
     }
   });
@@ -43,9 +44,7 @@
       dragging = false;
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      if (customWidth && typeof localStorage !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY, customWidth);
-      }
+      if (customWidth) saveString(STORAGE_KEY, customWidth);
     }
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);

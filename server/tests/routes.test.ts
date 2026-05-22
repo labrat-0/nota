@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, mock } from 'bun:test'
+import { describe, it, expect, beforeAll, beforeEach, afterEach, mock } from 'bun:test'
 import { Database } from 'bun:sqlite'
 import { migrate, upsertUser } from '../src/db/schema'
 import { createApp } from '../src/index'
@@ -475,5 +475,68 @@ describe('Cloud API surface', () => {
     const body = await res.json() as { connected: { dropbox: boolean; google: boolean } }
     expect(body.connected.dropbox).toBe(true)
     expect(body.connected.google).toBe(false)
+  })
+})
+
+describe('Cloud token auto-refresh', () => {
+  const realFetch = globalThis.fetch
+  afterEach(() => { globalThis.fetch = realFetch })
+
+  async function setupExpiredDropbox(): Promise<string> {
+    process.env.DROPBOX_CLIENT_ID = 'x'
+    process.env.DROPBOX_CLIENT_SECRET = 'y'
+    const user = upsertUser(db, {
+      github_id: 800, login: 'refresh-user', avatar_url: null,
+      github_access_token: 't', github_token_scope: 'read:user',
+    })
+    const { upsertConnectedAccount } = await import('../src/db/schema')
+    upsertConnectedAccount(db, {
+      user_id: user.id, provider: 'dropbox',
+      access_token: 'stale', refresh_token: 'refresh-abc', account_id: 'a',
+      scope: null, expires_at: Math.floor(Date.now() / 1000) - 10, // already expired
+    })
+    return signToken({ sub: '800', login: 'refresh-user' })
+  }
+
+  it('refreshes an expired access token and persists the new one', async () => {
+    const token = await setupExpiredDropbox()
+    globalThis.fetch = mock(async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.includes('oauth2/token')) {
+        return new Response(JSON.stringify({ access_token: 'fresh', expires_in: 3600 }), { status: 200 })
+      }
+      if (url.includes('files/list_folder')) {
+        return new Response(JSON.stringify({ entries: [] }), { status: 200 })
+      }
+      return new Response('nope', { status: 404 })
+    }) as typeof fetch
+
+    const res = await app.request('/cloud/dropbox/list', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    expect(res.status).toBe(200)
+
+    const { getConnectedAccount } = await import('../src/db/schema')
+    const { getUserByGithubId } = await import('../src/db/schema')
+    const user = getUserByGithubId(db, 800)!
+    const acct = getConnectedAccount(db, user.id, 'dropbox')!
+    expect(acct.access_token).toBe('fresh')
+    expect(acct.expires_at).toBeGreaterThan(Math.floor(Date.now() / 1000))
+  })
+
+  it('returns 412 reauth_required when refresh fails', async () => {
+    const token = await setupExpiredDropbox()
+    globalThis.fetch = mock(async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.includes('oauth2/token')) return new Response('bad', { status: 400 })
+      return new Response('nope', { status: 404 })
+    }) as typeof fetch
+
+    const res = await app.request('/cloud/dropbox/list', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    expect(res.status).toBe(412)
+    const body = await res.json() as { error: string }
+    expect(body.error).toBe('reauth_required')
   })
 })

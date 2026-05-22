@@ -9,7 +9,7 @@
   import AIModal from '$lib/components/AIModal.svelte';
   import TableEditor from '$lib/components/TableEditor.svelte';
   import SettingsModal from '$lib/components/SettingsModal.svelte';
-  import { syncNotes, SyncError } from '$lib/utils/sync';
+  import { syncAndReplace, SyncError } from '$lib/utils/sync';
 
   let fileInput: HTMLInputElement;
   let showAI = $state(false);
@@ -37,21 +37,7 @@
     syncState = 'syncing'
     syncError = null
     try {
-      const localNotes = files.list.map(f => ({
-        name: f.name,
-        content: f.content,
-        updatedAt: f.updatedAt,
-      }))
-      const merged = await syncNotes(localNotes)
-      const handleMap = new Map(files.list.map(f => [f.name, f.handle]))
-      const newList = merged.map(n => ({
-        name: n.name,
-        content: n.content,
-        updatedAt: n.updatedAt,
-        handle: handleMap.get(n.name) ?? null,
-        dirty: false,
-      }))
-      files.replaceAll(newList)
+      await syncAndReplace()
       syncState = 'success'
       setTimeout(() => { syncState = 'idle' }, 2000)
     } catch (err) {

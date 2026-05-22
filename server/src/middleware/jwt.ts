@@ -1,6 +1,7 @@
 import type { Context, Next } from 'hono'
 import type { AppVariables } from '../types'
 import { verifyToken } from '../lib/jwt'
+import { getUserByGithubId } from '../db/schema'
 
 export async function jwtMiddleware(
   c: Context<{ Variables: AppVariables }>,
@@ -17,4 +18,19 @@ export async function jwtMiddleware(
   } catch {
     return c.json({ error: 'unauthorized' }, 401)
   }
+}
+
+// Resolves the DB user for the verified JWT and stashes it on the context.
+// Must run after jwtMiddleware. Routes then read c.get('dbUser') instead of
+// repeating the getUserByGithubId + null-check dance.
+export async function userMiddleware(
+  c: Context<{ Variables: AppVariables }>,
+  next: Next
+): Promise<Response | void> {
+  const sub = c.get('user')?.sub
+  const db = c.get('db')!
+  const user = sub ? getUserByGithubId(db, Number(sub)) : null
+  if (!user) return c.json({ error: 'unauthorized' }, 401)
+  c.set('dbUser', user)
+  await next()
 }

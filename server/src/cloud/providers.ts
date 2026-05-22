@@ -101,3 +101,41 @@ export function loadProviderCreds(provider: CloudProvider): ProviderCreds | null
   if (!clientId || !clientSecret) return null
   return { clientId, clientSecret }
 }
+
+export interface RefreshResult {
+  access_token: string
+  refresh_token?: string
+  expires_in?: number
+  scope?: string
+}
+
+// Exchanges a stored refresh_token for a fresh access_token. Uses the same
+// tokenAuth style (basic vs body) as the initial code exchange.
+export async function refreshAccessToken(
+  provider: CloudProvider,
+  refreshToken: string,
+  creds: ProviderCreds,
+): Promise<RefreshResult> {
+  const cfg = PROVIDERS[provider]
+  const body = new URLSearchParams({
+    grant_type: 'refresh_token',
+    refresh_token: refreshToken,
+  })
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    Accept: 'application/json',
+  }
+  if (cfg.tokenAuth === 'basic') {
+    headers.Authorization =
+      'Basic ' + Buffer.from(`${creds.clientId}:${creds.clientSecret}`).toString('base64')
+  } else {
+    body.set('client_id', creds.clientId)
+    body.set('client_secret', creds.clientSecret)
+  }
+
+  const res = await fetch(cfg.tokenUrl, { method: 'POST', headers, body: body.toString() })
+  if (!res.ok) throw new Error(`refresh failed: ${res.status}`)
+  const data = await res.json() as RefreshResult
+  if (!data.access_token) throw new Error('refresh returned no access_token')
+  return data
+}

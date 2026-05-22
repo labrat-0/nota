@@ -2,6 +2,8 @@
 // sync between editor and preview, tab size, and active keybinding scheme.
 // Persisted to localStorage so the choices survive reloads.
 
+import { loadJSON, saveJSON } from '$lib/utils/storage';
+
 export type Keymap = 'default' | 'vim';
 
 export interface EditorPrefs {
@@ -23,37 +25,26 @@ const DEFAULTS: EditorPrefs = {
 };
 
 function load(): EditorPrefs {
-  if (typeof localStorage === 'undefined') return { ...DEFAULTS };
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULTS };
-    const parsed = JSON.parse(raw) as Partial<EditorPrefs>;
-    return {
-      wordCount: parsed.wordCount ?? DEFAULTS.wordCount,
-      charCount: parsed.charCount ?? DEFAULTS.charCount,
-      scrollSync: parsed.scrollSync ?? DEFAULTS.scrollSync,
-      tabSize: parsed.tabSize ?? DEFAULTS.tabSize,
-      keymap: parsed.keymap === 'vim' ? 'vim' : 'default',
-    };
-  } catch {
-    return { ...DEFAULTS };
-  }
+  const parsed = loadJSON<Partial<EditorPrefs>>(STORAGE_KEY, {});
+  return {
+    wordCount: parsed.wordCount ?? DEFAULTS.wordCount,
+    charCount: parsed.charCount ?? DEFAULTS.charCount,
+    scrollSync: parsed.scrollSync ?? DEFAULTS.scrollSync,
+    tabSize: parsed.tabSize ?? DEFAULTS.tabSize,
+    keymap: parsed.keymap === 'vim' ? 'vim' : 'default',
+  };
 }
 
 const _prefs = $state<EditorPrefs>(load());
 
 function persist() {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({
-      wordCount: _prefs.wordCount,
-      charCount: _prefs.charCount,
-      scrollSync: _prefs.scrollSync,
-      tabSize: _prefs.tabSize,
-      keymap: _prefs.keymap,
-    }),
-  );
+  saveJSON(STORAGE_KEY, {
+    wordCount: _prefs.wordCount,
+    charCount: _prefs.charCount,
+    scrollSync: _prefs.scrollSync,
+    tabSize: _prefs.tabSize,
+    keymap: _prefs.keymap,
+  });
 }
 
 export const editorPrefs = {
