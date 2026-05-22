@@ -47,3 +47,69 @@ describe('files state', () => {
     expect(active.updatedAt).toBeLessThanOrEqual(after)
   });
 });
+
+describe('folders', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.resetModules();
+  });
+
+  it('newFolder adds a folder and returns its id', async () => {
+    const { files } = await import('$lib/state/files.svelte');
+    const id = files.newFolder('Work');
+    expect(files.folders.length).toBe(1);
+    expect(files.folders[0]).toMatchObject({ id, name: 'Work' });
+  });
+
+  it('moveToFolder assigns a file to a folder', async () => {
+    const { files } = await import('$lib/state/files.svelte');
+    const id = files.newFolder('Work');
+    const fileId = files.list[0].id;
+    files.moveToFolder(fileId, id);
+    expect(files.list[0].folderId).toBe(id);
+    files.moveToFolder(fileId, null);
+    expect(files.list[0].folderId).toBe(null);
+  });
+
+  it('renameFolder updates name and rejects empty', async () => {
+    const { files } = await import('$lib/state/files.svelte');
+    const id = files.newFolder('Work');
+    files.renameFolder(id, 'Personal');
+    expect(files.folders[0].name).toBe('Personal');
+    files.renameFolder(id, '   ');
+    expect(files.folders[0].name).toBe('Personal');
+  });
+
+  it('deleteFolder reparents children to null and leaves files intact', async () => {
+    const { files } = await import('$lib/state/files.svelte');
+    const id = files.newFolder('Work');
+    const fileId = files.list[0].id;
+    files.moveToFolder(fileId, id);
+    const countBefore = files.list.length;
+    files.deleteFolder(id);
+    expect(files.folders.length).toBe(0);
+    expect(files.list.length).toBe(countBefore);
+    expect(files.list.find(f => f.id === fileId)?.folderId).toBe(null);
+  });
+
+  it('persists folders and folderId across reload', async () => {
+    const mod1 = await import('$lib/state/files.svelte');
+    const id = mod1.files.newFolder('Work');
+    mod1.files.moveToFolder(mod1.files.list[0].id, id);
+
+    vi.resetModules();
+    const mod2 = await import('$lib/state/files.svelte');
+    expect(mod2.files.folders.map(f => f.name)).toContain('Work');
+    expect(mod2.files.list[0].folderId).toBe(mod2.files.folders[0].id);
+  });
+
+  it('migrates legacy payload without folders/folderId', async () => {
+    localStorage.setItem('nota-files', JSON.stringify({
+      list: [{ id: 'a', name: 'old.md', content: '', dirty: false, updatedAt: 1 }],
+      activeId: 'a',
+    }));
+    const { files } = await import('$lib/state/files.svelte');
+    expect(files.folders).toEqual([]);
+    expect(files.list[0].folderId).toBe(null);
+  });
+});
