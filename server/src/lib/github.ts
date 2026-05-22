@@ -9,10 +9,16 @@ function ghHeaders(token: string) {
 }
 
 export interface GhFile {
-  name: string
+  name: string  // repo-relative path, e.g. "Work/note.md" or "note.md"
   content: string  // decoded (not base64)
   sha: string
   remoteCommitTime: number  // ms timestamp
+}
+
+// Encode a repo-relative path for use in a GitHub contents URL: each segment is
+// percent-encoded but the slash separators are preserved.
+function encodePath(path: string): string {
+  return path.split('/').map(encodeURIComponent).join('/')
 }
 
 export async function ensureRepo(token: string, login: string): Promise<void> {
@@ -39,14 +45,18 @@ export async function ensureRepo(token: string, login: string): Promise<void> {
   }
 }
 
+// List every .md file in the repo, recursively, returning repo-relative paths
+// (e.g. "Work/note.md") so single-level folders round-trip as subdirectories.
 export async function listRepoFiles(token: string, login: string): Promise<Array<{ name: string; sha: string }>> {
-  const res = await fetch(`${GH_API}/repos/${login}/nota-notes/contents/`, {
+  const res = await fetch(`${GH_API}/repos/${login}/nota-notes/git/trees/HEAD?recursive=1`, {
     headers: ghHeaders(token),
   })
-  if (res.status === 404) return []  // empty repo
+  if (res.status === 404 || res.status === 409) return []  // empty / uninitialized repo
   if (!res.ok) throw new Error(`Failed to list repo contents: ${res.status}`)
-  const items = await res.json() as Array<{ name: string; sha: string; type: string }>
-  return items.filter(f => f.type === 'file' && f.name.endsWith('.md'))
+  const data = await res.json() as { tree: Array<{ path: string; sha: string; type: string }> }
+  return data.tree
+    .filter(t => t.type === 'blob' && t.path.endsWith('.md'))
+    .map(t => ({ name: t.path, sha: t.sha }))
 }
 
 export async function getFileWithCommitTime(
@@ -55,8 +65,10 @@ export async function getFileWithCommitTime(
   filename: string,
   sha: string
 ): Promise<GhFile> {
+  const encoded = encodePath(filename)
+
   // Get content
-  const contentRes = await fetch(`${GH_API}/repos/${login}/nota-notes/contents/${filename}`, {
+  const contentRes = await fetch(`${GH_API}/repos/${login}/nota-notes/contents/${encoded}`, {
     headers: ghHeaders(token),
   })
   if (!contentRes.ok) throw new Error(`Failed to get file ${filename}: ${contentRes.status}`)
@@ -65,7 +77,7 @@ export async function getFileWithCommitTime(
 
   // Get last commit time for this file
   const commitRes = await fetch(
-    `${GH_API}/repos/${login}/nota-notes/commits?path=${filename}&per_page=1`,
+    `${GH_API}/repos/${login}/nota-notes/commits?path=${encodeURIComponent(filename)}&per_page=1`,
     { headers: ghHeaders(token) }
   )
   if (!commitRes.ok) throw new Error(`Failed to get commit time for ${filename}: ${commitRes.status}`)
@@ -89,7 +101,7 @@ export async function putFile(
     content: btoa(unescape(encodeURIComponent(content))),
   }
   if (sha) body.sha = sha
-  const res = await fetch(`${GH_API}/repos/${login}/nota-notes/contents/${filename}`, {
+  const res = await fetch(`${GH_API}/repos/${login}/nota-notes/contents/${encodePath(filename)}`, {
     method: 'PUT',
     headers: { ...ghHeaders(token), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -101,7 +113,7 @@ export async function putFile(
 }
 
 export async function deleteFile(token: string, login: string, filename: string): Promise<void> {
-  const url = `${GH_API}/repos/${login}/nota-notes/contents/${filename}`
+  const url = `${GH_API}/repos/${login}/nota-notes/contents/${encodePath(filename)}`
 
   // First, get the current file to get its SHA
   const getRes = await fetch(url, {

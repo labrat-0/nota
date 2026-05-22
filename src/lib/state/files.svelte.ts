@@ -193,6 +193,32 @@ export const files = {
     persist()
   },
 
+  // Replace the whole workspace from a sync result. Each note carries a
+  // folderName (or null); folders are rebuilt from the distinct names, reusing
+  // an existing folder's id when the name matches so collapse state survives.
+  replaceFromSync(notes: (Omit<FileEntry, 'id' | 'folderId'> & { folderName: string | null })[]) {
+    const existingByName = new Map(_files.folders.map(f => [f.name, f]))
+    const idByName = new Map<string, string>()
+    const newFolders: Folder[] = []
+    for (const n of notes) {
+      if (n.folderName && !idByName.has(n.folderName)) {
+        const folder = existingByName.get(n.folderName) ?? { id: nanoid(), name: n.folderName }
+        idByName.set(n.folderName, folder.id)
+        newFolders.push(folder)
+      }
+    }
+    const newList: FileEntry[] = notes.map(({ folderName, ...rest }) => ({
+      ...rest,
+      id: nanoid(),
+      folderId: folderName ? idByName.get(folderName)! : null,
+    }))
+    _files.folders = newFolders
+    _files.list.length = 0
+    _files.list.push(...newList)
+    _files.activeId = newList[0]?.id ?? ''
+    persist()
+  },
+
   // Explicit "Save Session" affordance — mutations already persist on every
   // change, so this is a no-op re-write that exists to back up the UI button
   // with a visible Save action and a "Saved ✓" toast.

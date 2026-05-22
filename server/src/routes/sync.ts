@@ -7,6 +7,19 @@ interface NotePayload {
   name: string
   content: string
   updatedAt: number
+  folder?: string | null
+}
+
+// A note's repo path is "<folder>/<name>" when filed, else just "<name>".
+function notePath(n: { name: string; folder?: string | null }): string {
+  return n.folder ? `${n.folder}/${n.name}` : n.name
+}
+
+// Split a repo-relative path back into folder (single level) + name.
+function splitPath(path: string): { name: string; folder: string | null } {
+  const idx = path.indexOf('/')
+  if (idx === -1) return { name: path, folder: null }
+  return { folder: path.slice(0, idx), name: path.slice(idx + 1) }
 }
 
 export function syncRoutes(): Hono<{ Variables: AppVariables }> {
@@ -38,32 +51,35 @@ export function syncRoutes(): Hono<{ Variables: AppVariables }> {
         remoteList.map(f => getFileWithCommitTime(token, login, f.name, f.sha))
       )
 
-      const remoteMap = new Map(remoteFiles.map(f => [f.name, f]))
-      const localMap = new Map(localNotes.map(n => [n.name, n]))
+      // Key by repo path (folder/name) so the same name in two folders is distinct.
+      const remoteMap = new Map(remoteFiles.map(f => [f.name, f]))  // f.name is the path
+      const localMap = new Map(localNotes.map(n => [notePath(n), n]))
 
       const merged: NotePayload[] = []
 
       // Handle all local notes
       for (const local of localNotes) {
-        const remote = remoteMap.get(local.name)
+        const path = notePath(local)
+        const remote = remoteMap.get(path)
         if (!remote) {
-          // Local only — push to GitHub
-          await putFile(token, login, local.name, local.content, null)
+          // Local only — push to GitHub (creates the subdirectory if needed)
+          await putFile(token, login, path, local.content, null)
           merged.push(local)
         } else if (local.updatedAt >= remote.remoteCommitTime) {
           // Local is newer or same — push local
-          await putFile(token, login, local.name, local.content, remote.sha)
+          await putFile(token, login, path, local.content, remote.sha)
           merged.push(local)
         } else {
           // Remote is newer — use remote content
-          merged.push({ name: local.name, content: remote.content, updatedAt: remote.remoteCommitTime })
+          merged.push({ name: local.name, folder: local.folder ?? null, content: remote.content, updatedAt: remote.remoteCommitTime })
         }
       }
 
       // Handle remote-only files
       for (const remote of remoteFiles) {
         if (!localMap.has(remote.name)) {
-          merged.push({ name: remote.name, content: remote.content, updatedAt: remote.remoteCommitTime })
+          const { name, folder } = splitPath(remote.name)
+          merged.push({ name, folder, content: remote.content, updatedAt: remote.remoteCommitTime })
         }
       }
 
@@ -86,7 +102,14 @@ export function syncRoutes(): Hono<{ Variables: AppVariables }> {
       return c.json({ error: 'repo_scope_required' }, 403)
     }
 
-    if (!filename || filename.includes('..') || filename.includes('/')) {
+    // Allow "<folder>/<name>" (single level) but block path traversal and
+    // absolute/extra-deep paths.
+    if (
+      !filename ||
+      filename.includes('..') ||
+      filename.startsWith('/') ||
+      (filename.match(/\//g)?.length ?? 0) > 1
+    ) {
       return c.json({ error: 'invalid_filename' }, 400)
     }
 
