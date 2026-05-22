@@ -139,7 +139,7 @@ export const files = {
     if (f) { f.content = content; f.dirty = true; f.updatedAt = Date.now(); persist(); }
   },
 
-  addFile(entry: Omit<FileEntry, 'id' | 'folderId'> & { folderId?: string | null }) {
+  addFile(entry: Omit<FileEntry, 'id' | 'folderId' | 'updatedAt'> & { folderId?: string | null; updatedAt?: number }) {
     const f = { ...entry, id: nanoid(), updatedAt: entry.updatedAt ?? Date.now(), folderId: entry.folderId ?? null };
     _files.list.push(f);
     _files.activeId = f.id;
