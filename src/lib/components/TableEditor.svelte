@@ -16,6 +16,19 @@
     ],
   });
 
+  // Grid size picker (columns × body rows), Google-Docs style.
+  const GRID_MAX = 8;
+  let hoverCols = $state(0);
+  let hoverRows = $state(0);
+
+  // Resize the table to cols × rows, preserving any content already entered.
+  function setGrid(cols: number, rows: number) {
+    data.headers = Array.from({ length: cols }, (_, i) => data.headers[i] ?? `Column ${i + 1}`);
+    data.rows = Array.from({ length: rows }, (_, r) =>
+      Array.from({ length: cols }, (_, c) => data.rows[r]?.[c] ?? '')
+    );
+  }
+
   function addColumn() {
     data.headers = [...data.headers, `Column ${data.headers.length + 1}`];
     data.rows = data.rows.map(row => [...row, '']);
@@ -57,6 +70,32 @@
     <div class="modal-header">
       <span class="modal-title">Insert Table</span>
       <button class="close-btn" onclick={onClose} aria-label="Close">✕</button>
+    </div>
+
+    <div class="grid-picker">
+      <div class="grid-hint">
+        {#if hoverCols > 0}{hoverCols} × {hoverRows}{:else}Pick a size{/if}
+      </div>
+      <div
+        class="grid"
+        role="grid"
+        tabindex="-1"
+        onmouseleave={() => { hoverCols = 0; hoverRows = 0; }}
+      >
+        {#each Array(GRID_MAX) as _, r}
+          <div class="grid-row">
+            {#each Array(GRID_MAX) as _, c}
+              <button
+                class="grid-cell"
+                class:on={c < hoverCols && r < hoverRows}
+                onmouseenter={() => { hoverCols = c + 1; hoverRows = r + 1; }}
+                onclick={() => setGrid(c + 1, r + 1)}
+                aria-label="{c + 1} columns by {r + 1} rows"
+              ></button>
+            {/each}
+          </div>
+        {/each}
+      </div>
     </div>
 
     <div class="table-wrap">
@@ -159,6 +198,45 @@
   }
 
   .close-btn:hover { background: var(--bg-surface); }
+
+  .grid-picker {
+    padding: 0.8rem 1rem 0.4rem;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .grid-hint {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-bottom: 0.4rem;
+    height: 1rem;
+  }
+
+  .grid {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .grid-row {
+    display: flex;
+    gap: 3px;
+  }
+
+  .grid-cell {
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    background: var(--bg-surface);
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .grid-cell.on {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
 
   .table-wrap {
     flex: 1;

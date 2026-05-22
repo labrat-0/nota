@@ -75,10 +75,22 @@ export function syncRoutes(): Hono<{ Variables: AppVariables }> {
         }
       }
 
-      // Handle remote-only files
+      // Names present locally, regardless of folder — used to spot stale copies
+      // left behind when a note was moved between folders (its old path lingers
+      // on GitHub and would otherwise be pulled back as a duplicate).
+      const localNames = new Set(localNotes.map(n => n.name))
+
+      // Handle remote-only files (paths not in the current local set)
       for (const remote of remoteFiles) {
-        if (!localMap.has(remote.name)) {
-          const { name, folder } = splitPath(remote.name)
+        if (localMap.has(remote.name)) continue
+        const { name, folder } = splitPath(remote.name)
+        if (localNames.has(name)) {
+          // Same note name lives locally at a different path -> this remote
+          // path is the stale pre-move copy. Remove it so the repo mirrors
+          // the local folder layout.
+          await deleteFile(token, login, remote.name)
+        } else {
+          // Genuinely remote-only -> pull it in.
           merged.push({ name, folder, content: remote.content, updatedAt: remote.remoteCommitTime })
         }
       }
