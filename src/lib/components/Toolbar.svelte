@@ -28,6 +28,10 @@
   let showAccountMenu = $state(false);
   let showSettings = $state(false);
   let showConnect = $state(false);
+  let mobileMenuOpen = $state(false);
+
+  function closeMobileMenu() { mobileMenuOpen = false; }
+  function runMobile(fn: () => void) { fn(); mobileMenuOpen = false; }
 
   // Ready-made markdown snippets for the Insert hub. They render as fenced
   // code in the preview today; live diagram rendering can be layered on later.
@@ -170,16 +174,14 @@
   }
 </script>
 
-<svelte:window onclick={handleWindowClick} />
+<svelte:window onclick={handleWindowClick} onkeydown={(e) => { if (e.key === 'Escape') mobileMenuOpen = false; }} />
 
 <header class="toolbar">
+ <div class="tb-desktop">
   <div class="toolbar-left">
     <span class="logo">
       <img class="logo-img" src="/icons/icon_192x192.png" alt="Nota" width="20" height="20" />
       nota
-    </span>
-    <span class="logo-text-mobile">
-      {files.activeFile?.name || 'Nota'}
     </span>
     {#if files.activeFile}
       <span class="filename" class:dirty={files.activeFile.dirty}>
@@ -426,7 +428,92 @@
       <span class="export-error">{exportError}</span>
     {/if}
   </div>
+ </div>
+
+ <!-- Mobile: minimal bar — logo + filename + ••• -->
+ <div class="tb-mobile">
+   <span class="logo">
+     <img class="logo-img" src="/icons/icon_192x192.png" alt="Nota" width="20" height="20" />
+     <span class="mb-filename">{files.activeFile?.name || 'Nota'}{files.activeFile?.dirty ? ' •' : ''}</span>
+   </span>
+   <button class="btn-icon mb-more" onclick={() => mobileMenuOpen = true} aria-label="Menu" aria-haspopup="menu">⋯</button>
+ </div>
 </header>
+
+{#if mobileMenuOpen}
+  <div class="sheet-overlay" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) closeMobileMenu(); }}>
+    <div class="sheet">
+      <div class="sheet-grip"></div>
+
+      <span class="menu-heading">Document</span>
+      <div class="sheet-grid">
+        <button class="sheet-btn" onclick={() => runMobile(() => files.newFile())}>＋ New doc</button>
+        <button class="sheet-btn" onclick={() => runMobile(() => files.newFolder())}>📁 New folder</button>
+        <button class="sheet-btn" onclick={() => runMobile(handleOpenDisk)}>From disk…</button>
+        <button class="sheet-btn" onclick={() => runMobile(() => fileInput.click())}>Import .docx…</button>
+      </div>
+
+      <span class="menu-heading">Insert</span>
+      <div class="sheet-grid">
+        <button class="sheet-btn" onclick={() => runMobile(() => showAI = true)}>✨ AI</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => showTableEditor = true)}>▦ Table</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => insertSnippet('flowchart'))}>Flowchart</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => insertSnippet('sequence'))}>Sequence</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => insertSnippet('gantt'))}>Gantt</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => insertSnippet('pie'))}>Pie</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => insertSnippet('tasklist'))}>Task list</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => insertSnippet('callout'))}>Callout</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => insertSnippet('code'))}>Code</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => insertSnippet('details'))}>Collapsible</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => insertSnippet('divider'))}>Divider</button>
+      </div>
+
+      <span class="menu-heading">Export</span>
+      <div class="sheet-grid">
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => handleExport('md'))}>.md</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => handleExport('pdf'))}>PDF</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => handleExport('html'))}>HTML</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => handleExport('docx'))}>DOCX</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => handleExport('epub'))}>EPUB</button>
+        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => handleExport('rst'))}>RST</button>
+      </div>
+
+      {#if auth.user}
+        <span class="menu-heading">Sync & cloud</span>
+        <div class="sheet-grid">
+          <button class="sheet-btn" onclick={() => runMobile(handleSync)}>⎇ Sync GitHub</button>
+          {#each CLOUD_PROVIDERS as p (p)}
+            {#if isLinked(p)}
+              <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => saveToCloud(p))}>↑ {PROVIDER_LABELS[p]}</button>
+              <button class="sheet-btn" onclick={() => runMobile(() => importProvider = p)}>↓ {PROVIDER_LABELS[p]}</button>
+            {/if}
+          {/each}
+          <button class="sheet-btn" onclick={() => runMobile(() => showConnect = true)}>Connect services…</button>
+        </div>
+      {/if}
+
+      <span class="menu-heading">View</span>
+      <div class="sheet-grid">
+        <button class="sheet-btn" onclick={() => runMobile(() => theme.toggle())}>{theme.dark ? '☀️ Light' : '🌙 Dark'}</button>
+        <button class="sheet-btn" onclick={() => runMobile(() => focus.enter())}>🎯 Focus</button>
+        <button class="sheet-btn" onclick={() => runMobile(() => showSettings = true)}>⚙ Settings</button>
+        <button class="sheet-btn" onclick={() => runMobile(() => location.reload())}>↻ Refresh</button>
+      </div>
+
+      <span class="menu-heading">Account</span>
+      <div class="sheet-grid">
+        {#if auth.user}
+          <span class="sheet-account">{auth.user.login}</span>
+          <button class="sheet-btn" onclick={() => runMobile(() => auth.logout())}>Sign out</button>
+        {:else}
+          <a class="sheet-btn" href={auth.signInUrl} onclick={closeMobileMenu}>Sign in with GitHub</a>
+        {/if}
+      </div>
+
+      <button class="sheet-close" onclick={closeMobileMenu}>Close</button>
+    </div>
+  </div>
+{/if}
 
 {#if importToast}
   <div class="import-toast" role="status">
@@ -473,6 +560,15 @@
     background: var(--bg-subtle);
     flex-shrink: 0;
   }
+
+  /* Desktop layout fills the bar; mobile bar is hidden until the breakpoint. */
+  .tb-desktop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .tb-mobile { display: none; }
 
   .toolbar-left, .toolbar-center, .toolbar-right {
     display: flex;
@@ -775,61 +871,63 @@
     color: var(--text);
   }
 
-  .logo-text-mobile {
-    display: none;
+  /* ---- Mobile bar + slide-up action sheet ---- */
+  .tb-mobile {
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .mb-filename {
+    font-size: 0.85rem; font-weight: 600; color: var(--text);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60vw;
+  }
+  .mb-more { font-size: 1.1rem; line-height: 1; }
+
+  .sheet-overlay {
+    position: fixed; inset: 0; z-index: 140;
+    background: rgba(0,0,0,0.45);
+    display: flex; align-items: flex-end;
+  }
+  .sheet {
+    width: 100%; max-height: 80vh; overflow-y: auto;
+    background: var(--bg-surface);
+    border-top-left-radius: 14px; border-top-right-radius: 14px;
+    border-top: 1px solid var(--border);
+    padding: 0.4rem 0.9rem calc(1rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 32px rgba(0,0,0,0.3);
+    animation: sheet-up 0.18s ease-out;
+  }
+  @keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .sheet-grip {
+    width: 36px; height: 4px; border-radius: 2px;
+    background: var(--border); margin: 0.4rem auto 0.6rem;
+  }
+  .sheet-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem;
+    margin: 0.3rem 0 0.7rem;
+  }
+  .sheet-btn {
+    display: flex; align-items: center; gap: 0.4rem;
+    padding: 0.7rem 0.8rem; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg-subtle); color: var(--text);
+    font-size: 0.85rem; text-align: left; cursor: pointer; text-decoration: none;
+  }
+  .sheet-btn:disabled { opacity: 0.4; }
+  .sheet-btn:active { background: var(--accent-bg); }
+  .sheet-account {
+    display: flex; align-items: center; padding: 0.7rem 0.8rem;
+    font-size: 0.85rem; font-weight: 600; color: var(--text-muted);
+  }
+  .sheet-close {
+    width: 100%; margin-top: 0.4rem; padding: 0.8rem;
+    border: none; border-radius: 8px; background: var(--accent); color: #fff;
+    font-size: 0.9rem; font-weight: 600; cursor: pointer;
   }
 
-  /* Mobile responsive breakpoint */
+  /* Mobile responsive breakpoint: swap desktop layout for the minimal bar. */
   @media (max-width: 640px) {
-    /* Let the toolbar wrap instead of pushing buttons off-screen in portrait. */
-    .toolbar {
-      height: auto;
-      min-height: 40px;
-      padding: 0.25rem 0.5rem;
-      flex-wrap: wrap;
-      row-gap: 0.3rem;
-    }
-
-    .logo {
-      display: none;
-    }
-
-    .logo-text-mobile {
-      display: block;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    .filename {
-      display: none;
-    }
-
-    .toolbar-left { min-width: 0; flex-shrink: 1; }
-
-    .toolbar-right {
-      gap: 0.35rem;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-
-    .btn-secondary {
-      font-size: 0.65rem;
-      padding: 0.2rem 0.4rem;
-    }
-
-    .btn-icon {
-      font-size: 0.75rem;
-      padding: 0.2rem 0.3rem;
-    }
-
-    .focus-btn {
-      font-size: 0.85rem;
-    }
-
-    .avatar {
-      width: 22px;
-      height: 22px;
-    }
+    .toolbar { height: 44px; padding: 0 0.6rem; }
+    .tb-desktop { display: none; }
+    .tb-mobile { display: flex; }
   }
 </style>
