@@ -14,6 +14,7 @@ export interface FileEntry {
 export interface Folder {
   id: string;
   name: string;
+  color?: string | null;
 }
 
 const STORAGE_KEY = 'nota-files'
@@ -100,6 +101,11 @@ export const files = {
     if (!trimmed) return;
     const folder = _files.folders.find(f => f.id === id);
     if (folder) { folder.name = trimmed; persist(); }
+  },
+
+  setFolderColor(id: string, color: string | null) {
+    const folder = _files.folders.find(f => f.id === id);
+    if (folder) { folder.color = color; persist(); }
   },
 
   deleteFolder(id: string) {
