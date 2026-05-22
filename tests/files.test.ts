@@ -5,10 +5,13 @@ describe('files state', () => {
     vi.resetModules();
   });
 
-  it('starts with one untitled file', async () => {
+  it('starts with one welcome file on a clean install', async () => {
+    localStorage.clear();
+    vi.resetModules();
     const { files } = await import('$lib/state/files.svelte');
     expect(files.list.length).toBe(1);
-    expect(files.list[0].name).toBe('untitled.md');
+    expect(files.list[0].name).toBe('welcome.md');
+    expect(files.list[0].content.length).toBeGreaterThan(0);
     expect(files.activeId).toBe(files.list[0].id);
   });
 
