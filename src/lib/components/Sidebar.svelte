@@ -75,16 +75,6 @@
     dragOverTarget = null;
   }
 
-  async function handleDelete(id: string, filename: string) {
-    deletingId = id; deleteError = null;
-    try {
-      await deleteNote(id, filename);
-    } catch (err) {
-      deleteError = err instanceof DeleteError ? err.message : 'Unknown error during delete';
-    } finally {
-      deletingId = null;
-    }
-  }
   function dismissError() { deleteError = null; }
 
   function saveSession() {
@@ -94,14 +84,22 @@
     sessionSavedTimer = setTimeout(() => { sessionSaved = false; }, 2000);
   }
 
-  function deleteActiveDoc() {
+  async function deleteActiveDoc() {
     const active = files.activeFile;
     if (!active) return;
     if (active.dirty) {
       const ok = confirm(`"${active.name}" has unsaved changes. Delete anyway?`);
       if (!ok) return;
     }
-    files.deleteActive();
+    deletingId = active.id; deleteError = null;
+    try {
+      // Deletes from GitHub (when signed in) and locally, so it won't re-pull on Sync.
+      await deleteNote(active.id, active.name);
+    } catch (err) {
+      deleteError = err instanceof DeleteError ? err.message : 'Unknown error during delete';
+    } finally {
+      deletingId = null;
+    }
   }
 </script>
 
@@ -134,7 +132,6 @@
           {:else}
             <div
               class="file-item-wrapper"
-              class:deleting={deletingId === file.id}
               draggable="true"
               ondragstart={() => onDragStart(file.id)}
               ondragend={onDragEnd}
@@ -150,15 +147,6 @@
                 <span class="file-icon">📄</span>
                 <span class="file-name">{file.name}</span>
                 {#if file.dirty}<span class="dirty-dot">•</span>{/if}
-              </button>
-              <button
-                class="file-delete"
-                onclick={() => handleDelete(file.id, file.name)}
-                disabled={deletingId === file.id}
-                title="Delete file"
-                aria-label="Delete {file.name}"
-              >
-                {#if deletingId === file.id}⏳{:else}✕{/if}
               </button>
             </div>
           {/if}
@@ -272,9 +260,12 @@
     <button class="foot-btn secondary" onclick={saveSession} title="Snapshot of all docs is already auto-saved locally">
       💾 {sessionSaved ? 'Saved ✓' : 'Save Session'}
     </button>
-    <button class="foot-btn danger" onclick={deleteActiveDoc} disabled={!files.activeFile}>
+    <button class="foot-btn danger" onclick={deleteActiveDoc} disabled={!files.activeFile || deletingId != null}>
       🗑 Delete Document
     </button>
+    <div class="sb-credit">
+      <em>created with ☕ by <a href="https://ratlabs.tech" target="_blank" rel="noopener noreferrer">labrat mick</a></em>
+    </div>
   </div>
 </div>
 
@@ -351,6 +342,12 @@
     padding: 0 0.6rem; margin-left: auto;
   }
   .sb-action:hover { color: var(--text); }
+  .sb-credit {
+    text-align: center; font-size: 0.62rem; color: var(--text-faint);
+    padding-top: 0.2rem;
+  }
+  .sb-credit a { color: var(--text-muted); text-decoration: none; }
+  .sb-credit a:hover { color: var(--accent); text-decoration: underline; }
   .folder-delete { margin-right: 0.2rem; }
   .folder-header:hover .folder-delete { display: inline-block; }
   .folder-children { padding-left: 0.7rem; }
@@ -362,7 +359,6 @@
   .file-item-wrapper {
     display: flex; align-items: center; gap: 0.2rem; margin-bottom: 0.1rem;
   }
-  .file-item-wrapper.deleting .file-delete { opacity: 0.5; }
   .file-item {
     display: flex; align-items: center; gap: 0.3rem;
     flex: 1; min-width: 0; text-align: left;
@@ -385,7 +381,7 @@
     cursor: pointer; font-size: 0.7rem;
     transition: color 0.12s, background 0.12s;
   }
-  .file-item-wrapper:hover .file-delete { display: inline-block; }
+  .folder-header:hover .file-delete { display: inline-block; }
   .file-delete:hover { color: #ff5555; background: rgba(255,85,85,0.1); }
   .file-delete:disabled { opacity: 0.6; cursor: not-allowed; }
   @media (hover: none) and (pointer: coarse) {
