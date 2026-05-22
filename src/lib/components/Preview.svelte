@@ -100,4 +100,5 @@
   .prose :global(blockquote) { border-left: 3px solid var(--border); padding-left: 0.8rem; color: var(--text-muted); font-style: italic; margin-bottom: 0.75rem; }
   .prose :global(a) { color: var(--accent); }
   .prose :global(hr) { border: none; border-top: 1px solid var(--border); margin: 1rem 0; }
+  .prose :global(img) { max-width: 100%; height: auto; border-radius: 4px; }
 </style>
