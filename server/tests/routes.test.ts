@@ -13,12 +13,14 @@ const mockGetFileWithCommitTime = mock(async (_token: string, _login: string, na
   remoteCommitTime: 0,
 }))
 const mockPutFile = mock(async (_token: string, _login: string, _name: string, _content: string, _sha: string | null) => {})
+const mockDeleteFile = mock(async (_token: string, _login: string, _name: string) => {})
 
 mock.module('../src/lib/github', () => ({
   ensureRepo: mockEnsureRepo,
   listRepoFiles: mockListRepoFiles,
   getFileWithCommitTime: mockGetFileWithCommitTime,
   putFile: mockPutFile,
+  deleteFile: mockDeleteFile,
 }))
 
 beforeAll(() => {
@@ -202,6 +204,7 @@ describe('POST /sync', () => {
     mockListRepoFiles.mockReset()
     mockGetFileWithCommitTime.mockReset()
     mockPutFile.mockReset()
+    mockDeleteFile.mockReset()
     mockListRepoFiles.mockImplementation(async () => [])
   })
 
@@ -342,6 +345,30 @@ describe('POST /sync', () => {
     // putFile(token, login, path, content, sha) — path is arg index 2
     expect(mockPutFile.mock.calls[0][2]).toBe('Work/note.md')
     const body = await res.json() as Array<{ name: string; folder: string | null }>
+    expect(body[0]).toMatchObject({ name: 'note.md', folder: 'Work' })
+  })
+
+  it('deletes the stale root copy when a note moved into a folder', async () => {
+    makeUser()
+    const token = await makeToken()
+    // Remote still has the pre-move copy at root; local now files it under Work.
+    mockListRepoFiles.mockImplementation(async () => [{ name: 'note.md', sha: 'old' }])
+    mockGetFileWithCommitTime.mockImplementation(async (_t, _l, name, sha) => ({
+      name, sha, content: '# old', remoteCommitTime: 10,
+    }))
+    const payload = [{ name: 'note.md', folder: 'Work', content: '# new', updatedAt: 9999 }]
+    const res = await app.request('/sync', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    expect(res.status).toBe(200)
+    expect(mockPutFile.mock.calls[0][2]).toBe('Work/note.md')   // pushed to subdir
+    expect(mockDeleteFile).toHaveBeenCalledTimes(1)
+    expect(mockDeleteFile.mock.calls[0][2]).toBe('note.md')      // stale root removed
+    const body = await res.json() as Array<{ name: string; folder: string | null }>
+    // Only the foldered note remains — no duplicate unfiled copy.
+    expect(body).toHaveLength(1)
     expect(body[0]).toMatchObject({ name: 'note.md', folder: 'Work' })
   })
 
