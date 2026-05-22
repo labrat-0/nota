@@ -10,10 +10,11 @@
   import BottomTabBar from '$lib/components/BottomTabBar.svelte';
   import { layout } from '$lib/state/layout.svelte';
   import { focus } from '$lib/state/focus.svelte';
-  import { files } from '$lib/state/files.svelte';
+  import { files, ready } from '$lib/state/files.svelte';
   import { saveFile, saveFileAs } from '$lib/utils/fsa';
   import { convertDocxToMarkdown } from '$lib/utils/docx';
   import { auth } from '$lib/state/auth.svelte';
+  import { syncAndReplace, pullFromRemote } from '$lib/utils/sync';
   import { onMount } from 'svelte';
 
   let isMobile = $state(false);
@@ -22,6 +23,22 @@
 
   function checkMobile() {
     isMobile = window.innerWidth < 640;
+  }
+
+  // Reconcile with GitHub on load for signed-in, repo-scoped users. A fresh
+  // device (untouched default workspace) pulls remote content; otherwise a full
+  // push+pull merge runs. Failures (offline / server down) are swallowed so the
+  // app still loads.
+  async function autoSync() {
+    await auth.init();
+    if (!auth.user?.has_repo_scope) return;
+    await ready;
+    try {
+      if (files.isPristineDefault()) await pullFromRemote();
+      else await syncAndReplace();
+    } catch {
+      // non-fatal — manual Sync remains available
+    }
   }
 
   function handleDragEnter(e: DragEvent) {
@@ -87,7 +104,7 @@
       auth.setError(`Could not link ${cloudProvider}. Please try again.`)
     }
 
-    auth.init()
+    autoSync()
 
     // Check mobile on mount
     checkMobile()
