@@ -10,10 +10,40 @@
   import { editorBus } from '$lib/state/editor-bus.svelte';
   import { editorPrefs } from '$lib/state/editorPrefs.svelte';
   import { scrollBus } from '$lib/utils/scrollBus';
+  import { nanoid } from '$lib/utils/nanoid';
+  import { downscaleToDataUri, buildDocWithImage } from '$lib/utils/image';
 
   let container: HTMLDivElement;
   let view: EditorView;
   let ignoreNextUpdate = false;
+
+  // Pull image files out of a paste/drop event's data.
+  function imageFiles(data: DataTransfer | null): File[] {
+    if (!data) return [];
+    return Array.from(data.items ?? [])
+      .filter(it => it.kind === 'file' && it.type.startsWith('image/'))
+      .map(it => it.getAsFile())
+      .filter((f): f is File => f != null);
+  }
+
+  // Downscale, embed as a reference-style image, and replace the doc in one
+  // transaction. Persistence happens via the updateListener below.
+  // Sequential so each full-doc replace builds on the previous result.
+  async function embedImages(imgs: File[]) {
+    for (const file of imgs) {
+      try {
+        const dataUri = await downscaleToDataUri(file);
+        const { from, to } = view.state.selection.main;
+        const { doc, cursor } = buildDocWithImage(view.state.doc.toString(), from, to, dataUri, `img-${nanoid()}`);
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: doc },
+          selection: { anchor: cursor },
+        });
+      } catch {
+        // Unsupported image / canvas failure — leave the editor untouched.
+      }
+    }
+  }
 
   // Compartments let us reconfigure keymap / tab size at runtime when the
   // user changes prefs, without rebuilding the whole EditorState.
@@ -72,6 +102,22 @@
             }
           }),
           EditorView.lineWrapping,
+          EditorView.domEventHandlers({
+            paste: (event) => {
+              const imgs = imageFiles(event.clipboardData);
+              if (imgs.length === 0) return false;
+              event.preventDefault();
+              void embedImages(imgs);
+              return true;
+            },
+            drop: (event) => {
+              const imgs = imageFiles(event.dataTransfer);
+              if (imgs.length === 0) return false;
+              event.preventDefault();
+              void embedImages(imgs);
+              return true;
+            },
+          }),
         ],
       }),
       parent: container,
