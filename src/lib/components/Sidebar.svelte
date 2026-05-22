@@ -5,10 +5,10 @@
   import { auth, type CloudProvider } from '$lib/state/auth.svelte';
   import { openFile } from '$lib/utils/fsa';
   import { deleteNote, DeleteError } from '$lib/utils/delete';
-  import { syncNotes, SyncError } from '$lib/utils/sync';
+  import { syncAndReplace, SyncError } from '$lib/utils/sync';
   import {
     uploadFile, unlink, beginLink, CloudError,
-    PROVIDER_LABELS, PROVIDER_ICONS,
+    CLOUD_PROVIDERS, PROVIDER_LABELS, PROVIDER_ICONS,
   } from '$lib/utils/cloud';
   import CloudPicker from '$lib/components/CloudPicker.svelte';
 
@@ -27,8 +27,6 @@
   let busyProvider = $state<CloudProvider | 'github' | null>(null);
   let cloudErr = $state<{ provider: CloudProvider; message: string } | null>(null);
   let importProvider = $state<CloudProvider | null>(null);
-
-  const CLOUD_PROVIDERS: CloudProvider[] = ['dropbox', 'google', 'onedrive', 'bitbucket'];
 
   function startRename(id: string, name: string) { renamingId = id; renameValue = name; }
   function commitRename() {
@@ -80,13 +78,7 @@
     if (ghSync === 'syncing') return;
     ghSync = 'syncing'; ghErr = null;
     try {
-      const local = files.list.map(f => ({ name: f.name, content: f.content, updatedAt: f.updatedAt }));
-      const merged = await syncNotes(local);
-      const handleMap = new Map(files.list.map(f => [f.name, f.handle]));
-      files.replaceAll(merged.map(n => ({
-        name: n.name, content: n.content, updatedAt: n.updatedAt,
-        handle: handleMap.get(n.name) ?? null, dirty: false,
-      })));
+      await syncAndReplace();
       ghSync = 'success';
       setTimeout(() => { ghSync = 'idle'; }, 1800);
     } catch (err) {

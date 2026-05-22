@@ -5,13 +5,13 @@
 import { Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import type { AppVariables } from '../types'
-import { jwtMiddleware } from '../middleware/jwt'
+import { jwtMiddleware, userMiddleware } from '../middleware/jwt'
 import {
   getConnectedAccount, upsertConnectedAccount, deleteConnectedAccount,
-  getUserByGithubId, getUserById, createLinkToken, consumeLinkToken,
+  getUserById, createLinkToken, consumeLinkToken,
   type CloudProvider,
 } from '../db/schema'
-import { PROVIDERS, loadProviderCreds } from '../cloud/providers'
+import { PROVIDERS, loadProviderCreds, refreshAccessToken } from '../cloud/providers'
 import { dropboxList, dropboxDownload, dropboxUpload } from '../cloud/dropbox'
 import { driveList, driveDownload, driveUpload } from '../cloud/gdrive'
 import { onedriveList, onedriveDownload, onedriveUpload } from '../cloud/onedrive'
@@ -40,18 +40,15 @@ export function cloudRoutes(config: CloudConfig): Hono<{ Variables: AppVariables
 
   // The frontend POSTs here (with Authorization: Bearer <JWT>) to mint a
   // one-shot launch token. The JWT never leaves the Authorization header.
-  app.post('/:provider/link-token', jwtMiddleware, (c) => {
+  app.post('/:provider/link-token', jwtMiddleware, userMiddleware, (c) => {
     const provider = c.req.param('provider')
     if (!isSupported(provider)) return c.json({ error: 'unknown_provider' }, 404)
 
     const creds = loadProviderCreds(provider)
     if (!creds) return c.json({ error: 'provider_not_configured' }, 503)
 
-    const { sub } = c.get('user')!
     const db = c.get('db')!
-    const user = getUserByGithubId(db, Number(sub))
-    if (!user) return c.json({ error: 'unauthorized' }, 401)
-
+    const user = c.get('dbUser')!
     const launch = createLinkToken(db, user.id, provider)
     return c.json({ url: `${API_URL}/cloud/${provider}/start?launch=${launch}` })
   })
@@ -179,20 +176,44 @@ export function cloudRoutes(config: CloudConfig): Hono<{ Variables: AppVariables
   // Authenticated API surface — list, download, upload, disconnect.
   // ──────────────────────────────────────────────────────────────────────
 
+  // Resolves the live access token for the connected account, refreshing it
+  // first if it has expired (or is within 60 s of expiring). Relies on
+  // userMiddleware having set dbUser. Returns a Response on any failure path.
   async function withAccount(
     c: Parameters<Parameters<typeof app['get']>[1]>[0],
     provider: CloudProvider,
-  ): Promise<{ token: string; user_id: number } | Response> {
-    const { sub } = c.get('user')!
+  ): Promise<{ token: string } | Response> {
     const db = c.get('db')!
-    const user = getUserByGithubId(db, Number(sub))
-    if (!user) return c.json({ error: 'unauthorized' }, 401)
+    const user = c.get('dbUser')!
     const acct = getConnectedAccount(db, user.id, provider)
     if (!acct) return c.json({ error: 'not_connected' }, 412)
-    return { token: acct.access_token, user_id: user.id }
+
+    const now = Math.floor(Date.now() / 1000)
+    if (acct.expires_at && acct.expires_at - 60 <= now) {
+      if (!acct.refresh_token) return c.json({ error: 'reauth_required' }, 412)
+      const creds = loadProviderCreds(provider)
+      if (!creds) return c.json({ error: 'provider_not_configured' }, 503)
+      try {
+        const refreshed = await refreshAccessToken(provider, acct.refresh_token, creds)
+        upsertConnectedAccount(db, {
+          user_id: user.id,
+          provider,
+          access_token: refreshed.access_token,
+          refresh_token: refreshed.refresh_token ?? acct.refresh_token,
+          account_id: acct.account_id,
+          scope: refreshed.scope ?? acct.scope,
+          expires_at: refreshed.expires_in ? now + refreshed.expires_in : null,
+        })
+        return { token: refreshed.access_token }
+      } catch (err) {
+        console.error('Token refresh failed:', err)
+        return c.json({ error: 'reauth_required' }, 412)
+      }
+    }
+    return { token: acct.access_token }
   }
 
-  app.get('/:provider/list', jwtMiddleware, async (c) => {
+  app.get('/:provider/list', jwtMiddleware, userMiddleware, async (c) => {
     const provider = c.req.param('provider')
     if (!isSupported(provider)) return c.json({ error: 'unknown_provider' }, 404)
     const acct = await withAccount(c, provider)
@@ -215,7 +236,7 @@ export function cloudRoutes(config: CloudConfig): Hono<{ Variables: AppVariables
     return c.json({ error: 'unknown_provider' }, 404)
   })
 
-  app.get('/:provider/file', jwtMiddleware, async (c) => {
+  app.get('/:provider/file', jwtMiddleware, userMiddleware, async (c) => {
     const provider = c.req.param('provider')
     if (!isSupported(provider)) return c.json({ error: 'unknown_provider' }, 404)
     const path = c.req.query('path')
@@ -245,7 +266,7 @@ export function cloudRoutes(config: CloudConfig): Hono<{ Variables: AppVariables
   // imports whose embedded images mammoth.js inlines as base64.
   const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
-  app.put('/:provider/file', jwtMiddleware, async (c) => {
+  app.put('/:provider/file', jwtMiddleware, userMiddleware, async (c) => {
     const provider = c.req.param('provider')
     if (!isSupported(provider)) return c.json({ error: 'unknown_provider' }, 404)
     let body: { filename?: string; content?: string; repo?: string; branch?: string; message?: string }
@@ -285,13 +306,11 @@ export function cloudRoutes(config: CloudConfig): Hono<{ Variables: AppVariables
     }
   })
 
-  app.delete('/:provider/link', jwtMiddleware, (c) => {
+  app.delete('/:provider/link', jwtMiddleware, userMiddleware, (c) => {
     const provider = c.req.param('provider')
     if (!isSupported(provider)) return c.json({ error: 'unknown_provider' }, 404)
-    const { sub } = c.get('user')!
     const db = c.get('db')!
-    const user = getUserByGithubId(db, Number(sub))
-    if (!user) return c.json({ error: 'unauthorized' }, 401)
+    const user = c.get('dbUser')!
     deleteConnectedAccount(db, user.id, provider)
     return c.json({ ok: true })
   })
