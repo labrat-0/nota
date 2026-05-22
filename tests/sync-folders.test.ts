@@ -41,3 +41,33 @@ describe('syncAndReplace empty folders', () => {
     )
   })
 })
+
+describe('pullFromRemote', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    mockFetch.mockReset()
+    mockReplaceFromSync.mockReset()
+  })
+
+  it('POSTs an empty payload and replaces local with the remote result', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => [{ name: 'remote.md', content: '# R', updatedAt: 5, folder: 'Work' }],
+    })
+    const { pullFromRemote } = await import('../src/lib/utils/sync')
+    await pullFromRemote()
+
+    const [, options] = mockFetch.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(options.body as string)).toEqual([])
+    expect(mockReplaceFromSync).toHaveBeenCalledWith([
+      expect.objectContaining({ name: 'remote.md', folderName: 'Work', dirty: false }),
+    ])
+  })
+
+  it('is a no-op when the repo is empty', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => [] })
+    const { pullFromRemote } = await import('../src/lib/utils/sync')
+    await pullFromRemote()
+    expect(mockReplaceFromSync).not.toHaveBeenCalled()
+  })
+})

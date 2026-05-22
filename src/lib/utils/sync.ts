@@ -75,3 +75,21 @@ export async function syncAndReplace(): Promise<void> {
     folderName: n.folder ?? null,
   })))
 }
+
+// Pull-only sync for a fresh device: send no local notes so the server returns
+// every remote file (its stale-delete branch only fires for names that exist
+// locally, so an empty payload never deletes), then replace the local
+// workspace with the result. A no-op when the repo is empty so the pristine
+// default workspace is left intact.
+export async function pullFromRemote(): Promise<void> {
+  const merged = await syncNotes([])
+  if (merged.length === 0) return
+  files.replaceFromSync(merged.map(n => ({
+    name: n.name,
+    content: n.content,
+    updatedAt: n.updatedAt,
+    handle: null,
+    dirty: false,
+    folderName: n.folder ?? null,
+  })))
+}
