@@ -133,6 +133,16 @@ export const files = {
   },
   get folders() { return _files.folders; },
 
+  // True when the workspace is the untouched default welcome doc — used to
+  // decide whether a fresh device should pull remote content rather than push
+  // its placeholder welcome file.
+  isPristineDefault(): boolean {
+    return _files.list.length === 1
+      && !_files.list[0].dirty
+      && _files.list[0].name === 'welcome.md'
+      && _files.list[0].content === WELCOME_CONTENT;
+  },
+
   newFolder(name = 'New Folder') {
     const folder: Folder = { id: nanoid(), name };
     _files.folders.push(folder);
