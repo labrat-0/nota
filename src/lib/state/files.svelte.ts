@@ -8,6 +8,12 @@ export interface FileEntry {
   handle: FileSystemFileHandle | null;
   dirty: boolean;
   updatedAt: number;
+  folderId: string | null;
+}
+
+export interface Folder {
+  id: string;
+  name: string;
 }
 
 const STORAGE_KEY = 'nota-files'
@@ -19,23 +25,25 @@ const initialFile: FileEntry = {
   handle: null,
   dirty: false,
   updatedAt: Date.now(),
+  folderId: null,
 };
 
-function loadFromStorage(): { list: FileEntry[]; activeId: string } {
-  const parsed = loadJSON<{ list: Omit<FileEntry, 'handle'>[]; activeId: string } | null>(STORAGE_KEY, null)
+function loadFromStorage(): { list: FileEntry[]; activeId: string; folders: Folder[] } {
+  const parsed = loadJSON<{ list: Omit<FileEntry, 'handle'>[]; activeId: string; folders?: Folder[] } | null>(STORAGE_KEY, null)
   if (!parsed || !Array.isArray(parsed.list)) {
-    return { list: [initialFile], activeId: initialFile.id }
+    return { list: [initialFile], activeId: initialFile.id, folders: [] }
   }
-  const list = parsed.list.map(f => ({ ...f, handle: null, updatedAt: f.updatedAt ?? Date.now() }))
-  return { list, activeId: parsed.activeId }
+  const list = parsed.list.map(f => ({ ...f, handle: null, updatedAt: f.updatedAt ?? Date.now(), folderId: f.folderId ?? null }))
+  return { list, activeId: parsed.activeId, folders: Array.isArray(parsed.folders) ? parsed.folders : [] }
 }
 
-const _files = $state<{ list: FileEntry[]; activeId: string }>(loadFromStorage());
+const _files = $state<{ list: FileEntry[]; activeId: string; folders: Folder[] }>(loadFromStorage());
 
 function persist() {
   saveJSON(STORAGE_KEY, {
     list: _files.list.map(({ handle: _h, ...rest }) => rest),
     activeId: _files.activeId,
+    folders: _files.folders,
   })
 }
 
@@ -45,9 +53,39 @@ export const files = {
   get activeFile(): FileEntry | undefined {
     return _files.list.find(f => f.id === _files.activeId);
   },
+  get folders() { return _files.folders; },
+
+  newFolder(name = 'New Folder') {
+    const folder: Folder = { id: nanoid(), name };
+    _files.folders.push(folder);
+    persist();
+    return folder.id;
+  },
+
+  renameFolder(id: string, name: string) {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const folder = _files.folders.find(f => f.id === id);
+    if (folder) { folder.name = trimmed; persist(); }
+  },
+
+  deleteFolder(id: string) {
+    const index = _files.folders.findIndex(f => f.id === id);
+    if (index === -1) return;
+    for (const f of _files.list) {
+      if (f.folderId === id) f.folderId = null;
+    }
+    _files.folders.splice(index, 1);
+    persist();
+  },
+
+  moveToFolder(fileId: string, folderId: string | null) {
+    const f = _files.list.find(f => f.id === fileId);
+    if (f) { f.folderId = folderId; persist(); }
+  },
 
   newFile() {
-    const f: FileEntry = { id: nanoid(), name: 'untitled.md', content: '', handle: null, dirty: false, updatedAt: Date.now() };
+    const f: FileEntry = { id: nanoid(), name: 'untitled.md', content: '', handle: null, dirty: false, updatedAt: Date.now(), folderId: null };
     _files.list.push(f);
     _files.activeId = f.id;
     persist();
@@ -62,8 +100,8 @@ export const files = {
     if (f) { f.content = content; f.dirty = true; f.updatedAt = Date.now(); persist(); }
   },
 
-  addFile(entry: Omit<FileEntry, 'id'>) {
-    const f = { ...entry, id: nanoid(), updatedAt: entry.updatedAt ?? Date.now() };
+  addFile(entry: Omit<FileEntry, 'id' | 'folderId'> & { folderId?: string | null }) {
+    const f = { ...entry, id: nanoid(), updatedAt: entry.updatedAt ?? Date.now(), folderId: entry.folderId ?? null };
     _files.list.push(f);
     _files.activeId = f.id;
     persist();
@@ -100,7 +138,8 @@ export const files = {
         content: '',
         handle: null,
         dirty: false,
-        updatedAt: Date.now()
+        updatedAt: Date.now(),
+        folderId: null
       };
       _files.list.push(newFile);
       _files.activeId = newFile.id;
@@ -113,8 +152,8 @@ export const files = {
     persist();
   },
 
-  replaceAll(entries: Omit<FileEntry, 'id'>[]) {
-    const newList = entries.map(e => ({ ...e, id: nanoid() }))
+  replaceAll(entries: (Omit<FileEntry, 'id' | 'folderId'> & { folderId?: string | null })[]) {
+    const newList = entries.map(e => ({ ...e, id: nanoid(), folderId: e.folderId ?? null }))
     _files.list.length = 0
     _files.list.push(...newList)
     _files.activeId = newList[0]?.id ?? ''

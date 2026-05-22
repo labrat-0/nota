@@ -1,6 +1,6 @@
 <!-- src/lib/components/Sidebar.svelte -->
 <script lang="ts">
-  import { files } from '$lib/state/files.svelte';
+  import { files, type FileEntry } from '$lib/state/files.svelte';
   import { layout } from '$lib/state/layout.svelte';
   import { auth, type CloudProvider } from '$lib/state/auth.svelte';
   import { openFile } from '$lib/utils/fsa';
@@ -14,6 +14,11 @@
 
   let renamingId: string | null = $state(null);
   let renameValue = $state('');
+  let renamingFolderId: string | null = $state(null);
+  let folderRenameValue = $state('');
+  let collapsedFolders = $state<Set<string>>(new Set());
+  let draggedId: string | null = $state(null);
+  let dragOverTarget = $state<string | null>(null); // folder id, or '__unfiled__'
   let deleteError: string | null = $state(null);
   let deletingId: string | null = $state(null);
   let sessionSaved = $state(false);
@@ -38,6 +43,40 @@
     if (e.key === 'Escape') renamingId = null;
   }
   function focusAndSelect(node: HTMLInputElement) { node.focus(); node.select(); }
+
+  function startFolderRename(id: string, name: string) { renamingFolderId = id; folderRenameValue = name; }
+  function commitFolderRename() {
+    if (renamingFolderId && folderRenameValue.trim()) files.renameFolder(renamingFolderId, folderRenameValue.trim());
+    renamingFolderId = null;
+  }
+  function handleFolderRenameKeydown(e: KeyboardEvent) {
+    if (e.key === 'Enter') { e.preventDefault(); commitFolderRename(); }
+    if (e.key === 'Escape') renamingFolderId = null;
+  }
+
+  function newFolder() {
+    const id = files.newFolder();
+    startFolderRename(id, 'New Folder');
+  }
+
+  function removeFolder(id: string, name: string) {
+    if (!confirm(`Delete folder "${name}"? Files inside move to Unfiled.`)) return;
+    files.deleteFolder(id);
+  }
+
+  function toggleFolderCollapse(id: string) {
+    const next = new Set(collapsedFolders);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    collapsedFolders = next;
+  }
+
+  function onDragStart(id: string) { draggedId = id; }
+  function onDragEnd() { draggedId = null; dragOverTarget = null; }
+  function onDrop(folderId: string | null) {
+    if (draggedId) files.moveToFolder(draggedId, folderId);
+    draggedId = null;
+    dragOverTarget = null;
+  }
 
   async function handleOpen() {
     const result = await openFile();
@@ -248,44 +287,119 @@
         <span class="sb-label">Documents</span>
       </button>
       {#if layout.sectionOpen.documents}
-        <div class="file-list">
-          {#each files.list as file (file.id)}
-            {#if renamingId === file.id}
-              <div class="file-item active">
+        {#snippet fileRow(file: FileEntry)}
+          {#if renamingId === file.id}
+            <div class="file-item active">
+              <span class="file-icon">📄</span>
+              <input
+                class="rename-input"
+                bind:value={renameValue}
+                onblur={commitRename}
+                onkeydown={handleRenameKeydown}
+                use:focusAndSelect
+              />
+            </div>
+          {:else}
+            <div
+              class="file-item-wrapper"
+              class:deleting={deletingId === file.id}
+              draggable="true"
+              ondragstart={() => onDragStart(file.id)}
+              ondragend={onDragEnd}
+              role="listitem"
+            >
+              <button
+                class="file-item"
+                class:active={file.id === files.activeId}
+                onclick={() => files.setActive(file.id)}
+                ondblclick={() => startRename(file.id, file.name)}
+                title="Double-click to rename · drag to a folder"
+              >
                 <span class="file-icon">📄</span>
-                <input
-                  class="rename-input"
-                  bind:value={renameValue}
-                  onblur={commitRename}
-                  onkeydown={handleRenameKeydown}
-                  use:focusAndSelect
-                />
-              </div>
-            {:else}
-              <div class="file-item-wrapper" class:deleting={deletingId === file.id}>
-                <button
-                  class="file-item"
-                  class:active={file.id === files.activeId}
-                  onclick={() => files.setActive(file.id)}
-                  ondblclick={() => startRename(file.id, file.name)}
-                  title="Double-click to rename"
-                >
-                  <span class="file-icon">📄</span>
-                  <span class="file-name">{file.name}</span>
-                  {#if file.dirty}<span class="dirty-dot">•</span>{/if}
-                </button>
-                <button
-                  class="file-delete"
-                  onclick={() => handleDelete(file.id, file.name)}
-                  disabled={deletingId === file.id}
-                  title="Delete file"
-                  aria-label="Delete {file.name}"
-                >
-                  {#if deletingId === file.id}⏳{:else}✕{/if}
-                </button>
-              </div>
-            {/if}
+                <span class="file-name">{file.name}</span>
+                {#if file.dirty}<span class="dirty-dot">•</span>{/if}
+              </button>
+              <button
+                class="file-delete"
+                onclick={() => handleDelete(file.id, file.name)}
+                disabled={deletingId === file.id}
+                title="Delete file"
+                aria-label="Delete {file.name}"
+              >
+                {#if deletingId === file.id}⏳{:else}✕{/if}
+              </button>
+            </div>
+          {/if}
+        {/snippet}
+
+        <div class="file-list">
+          {#each files.folders as folder (folder.id)}
+            {@const children = files.list.filter(f => f.folderId === folder.id)}
+            <div
+              class="folder"
+              class:drag-over={dragOverTarget === folder.id}
+              ondragover={(e) => { e.preventDefault(); dragOverTarget = folder.id; }}
+              ondragleave={() => { if (dragOverTarget === folder.id) dragOverTarget = null; }}
+              ondrop={() => onDrop(folder.id)}
+              role="group"
+            >
+              {#if renamingFolderId === folder.id}
+                <div class="folder-header">
+                  <span class="folder-icon">📁</span>
+                  <input
+                    class="rename-input"
+                    bind:value={folderRenameValue}
+                    onblur={commitFolderRename}
+                    onkeydown={handleFolderRenameKeydown}
+                    use:focusAndSelect
+                  />
+                </div>
+              {:else}
+                <div class="folder-header">
+                  <button
+                    class="folder-toggle"
+                    onclick={() => toggleFolderCollapse(folder.id)}
+                    ondblclick={() => startFolderRename(folder.id, folder.name)}
+                    title="Double-click to rename"
+                  >
+                    <span class="sb-arrow" class:open={!collapsedFolders.has(folder.id)}>▸</span>
+                    <span class="folder-icon">📁</span>
+                    <span class="folder-name">{folder.name}</span>
+                    <span class="folder-count">{children.length}</span>
+                  </button>
+                  <button
+                    class="file-delete folder-delete"
+                    onclick={() => removeFolder(folder.id, folder.name)}
+                    title="Delete folder"
+                    aria-label="Delete folder {folder.name}"
+                  >✕</button>
+                </div>
+              {/if}
+              {#if !collapsedFolders.has(folder.id)}
+                <div class="folder-children">
+                  {#each children as file (file.id)}
+                    {@render fileRow(file)}
+                  {/each}
+                  {#if children.length === 0}
+                    <div class="folder-empty">Drop files here</div>
+                  {/if}
+                </div>
+              {/if}
+            </div>
           {/each}
+
+          <div
+            class="unfiled"
+            class:drag-over={dragOverTarget === '__unfiled__'}
+            ondragover={(e) => { e.preventDefault(); dragOverTarget = '__unfiled__'; }}
+            ondragleave={() => { if (dragOverTarget === '__unfiled__') dragOverTarget = null; }}
+            ondrop={() => onDrop(null)}
+            role="group"
+          >
+            {#each files.list.filter(f => f.folderId == null) as file (file.id)}
+              {@render fileRow(file)}
+            {/each}
+          </div>
         </div>
       {/if}
     </section>
@@ -300,6 +414,7 @@
 
   <div class="sidebar-foot">
     <button class="foot-btn primary" onclick={() => files.newFile()}>+ New Document</button>
+    <button class="foot-btn secondary" onclick={newFolder}>📁 New Folder</button>
     <button class="foot-btn secondary" onclick={saveSession} title="Snapshot of all docs is already auto-saved locally">
       💾 {sessionSaved ? 'Saved ✓' : 'Save Session'}
     </button>
@@ -379,6 +494,30 @@
   .sb-inline-err { font-size: 0.65rem; color: var(--danger, #e05252); padding: 0.2rem 0.7rem 0.4rem; }
 
   .file-list { padding: 0 0.4rem 0.5rem; }
+  .folder { border-radius: 4px; margin-bottom: 0.1rem; }
+  .folder.drag-over, .unfiled.drag-over {
+    outline: 1px dashed var(--accent); outline-offset: -1px;
+    background: var(--accent-bg);
+  }
+  .folder-header { display: flex; align-items: center; }
+  .folder-toggle {
+    display: flex; align-items: center; gap: 0.3rem; flex: 1; min-width: 0;
+    padding: 0.3rem 0.4rem; border: none; border-radius: 4px;
+    background: none; cursor: pointer; text-align: left;
+    color: var(--text); font-size: 0.75rem;
+  }
+  .folder-toggle:hover { background: var(--bg-surface); }
+  .folder-icon { font-size: 0.8rem; }
+  .folder-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .folder-count { font-size: 0.6rem; color: var(--text-faint); }
+  .folder-delete { margin-right: 0.2rem; }
+  .folder-header:hover .folder-delete { display: inline-block; }
+  .folder-children { padding-left: 0.7rem; }
+  .folder-empty {
+    font-size: 0.62rem; color: var(--text-faint); font-style: italic;
+    padding: 0.25rem 0.5rem;
+  }
+  .unfiled { min-height: 0.5rem; border-radius: 4px; }
   .file-item-wrapper {
     display: flex; align-items: center; gap: 0.2rem; margin-bottom: 0.1rem;
   }
