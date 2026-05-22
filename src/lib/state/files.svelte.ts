@@ -1,5 +1,6 @@
 import { nanoid } from '$lib/utils/nanoid';
-import { loadJSON, saveJSON } from '$lib/utils/storage';
+import { loadString, removeKey } from '$lib/utils/storage';
+import { idbGet, idbSet } from '$lib/utils/idb';
 
 export interface FileEntry {
   id: string;
@@ -62,24 +63,67 @@ const initialFile: FileEntry = {
   folderId: null,
 };
 
-function loadFromStorage(): { list: FileEntry[]; activeId: string; folders: Folder[] } {
-  const parsed = loadJSON<{ list: Omit<FileEntry, 'handle'>[]; activeId: string; folders?: Folder[] } | null>(STORAGE_KEY, null)
-  if (!parsed || !Array.isArray(parsed.list)) {
+type Persisted = { list: Omit<FileEntry, 'handle'>[]; activeId: string; folders?: Folder[] }
+
+function normalize(parsed: Persisted | null | undefined): { list: FileEntry[]; activeId: string; folders: Folder[] } {
+  if (!parsed || !Array.isArray(parsed.list) || parsed.list.length === 0) {
     return { list: [initialFile], activeId: initialFile.id, folders: [] }
   }
   const list = parsed.list.map(f => ({ ...f, handle: null, updatedAt: f.updatedAt ?? Date.now(), folderId: f.folderId ?? null }))
   return { list, activeId: parsed.activeId, folders: Array.isArray(parsed.folders) ? parsed.folders : [] }
 }
 
-const _files = $state<{ list: FileEntry[]; activeId: string; folders: Folder[] }>(loadFromStorage());
+// Start from the synchronous default so SSR/first paint and the sync consumer
+// API are unaffected; the real workspace is loaded asynchronously by hydrate().
+const _files = $state<{ list: FileEntry[]; activeId: string; folders: Folder[] }>(normalize(null));
+
+// Guard so an early persist() (default state) can't clobber real IndexedDB data
+// before hydrate() has loaded it.
+let hydrated = false;
+
+// Resolves once the most recent persist() has been written. Exposed for tests
+// that reload the module and need the previous write to have committed.
+let lastWrite: Promise<void> = Promise.resolve();
 
 function persist() {
-  saveJSON(STORAGE_KEY, {
+  if (!hydrated) return;
+  // $state.snapshot strips the reactive proxies; IndexedDB's structured clone
+  // cannot serialise Svelte proxy objects.
+  lastWrite = idbSet(STORAGE_KEY, $state.snapshot({
     list: _files.list.map(({ handle: _h, ...rest }) => rest),
     activeId: _files.activeId,
     folders: _files.folders,
-  })
+  })).catch(() => { /* non-fatal */ })
 }
+
+export const whenPersisted = () => lastWrite;
+
+// Load the workspace from IndexedDB on the client. Migrates a pre-existing
+// localStorage copy (older versions) into IndexedDB once, then removes it.
+async function hydrate() {
+  let data = await idbGet<Persisted>(STORAGE_KEY)
+  if (!data) {
+    const raw = loadString(STORAGE_KEY)
+    if (raw) {
+      try { data = JSON.parse(raw) as Persisted } catch { data = undefined }
+      if (data) { await idbSet(STORAGE_KEY, data); removeKey(STORAGE_KEY) }
+    }
+  }
+  if (data && Array.isArray(data.list) && data.list.length > 0) {
+    const n = normalize(data)
+    _files.list.length = 0
+    _files.list.push(...n.list)
+    _files.activeId = n.activeId
+    _files.folders = n.folders
+  }
+  hydrated = true
+  persist()  // seed IndexedDB when starting from the default workspace
+}
+
+// Resolves when the client workspace has loaded; app boot and tests can await
+// it. Resolves immediately where IndexedDB is unavailable (SSR).
+export const ready: Promise<void> =
+  typeof indexedDB !== 'undefined' ? hydrate() : ((hydrated = true), Promise.resolve());
 
 export const files = {
   get list() { return _files.list; },
@@ -213,11 +257,16 @@ export const files = {
         newFolders.push(folder)
       }
     }
-    const newList: FileEntry[] = notes.map(({ folderName, ...rest }) => ({
-      ...rest,
-      id: nanoid(),
-      folderId: folderName ? idByName.get(folderName)! : null,
-    }))
+    // `.gitkeep` entries exist only to materialise an empty folder on GitHub
+    // (the folder is rebuilt from its name in the loop above) — keep them out
+    // of the visible file list.
+    const newList: FileEntry[] = notes
+      .filter(n => n.name !== '.gitkeep')
+      .map(({ folderName, ...rest }) => ({
+        ...rest,
+        id: nanoid(),
+        folderId: folderName ? idByName.get(folderName)! : null,
+      }))
     _files.folders = newFolders
     _files.list.length = 0
     _files.list.push(...newList)

@@ -20,7 +20,11 @@ export async function deleteNote(id: string, filename: string): Promise<void> {
     : null;
   const repoPath = folderName ? `${folderName}/${filename}` : filename;
 
-  // Remote delete if signed in with repo scope
+  // Remote delete if signed in with repo scope. A note that was never synced
+  // isn't on GitHub, so a "not found" response is expected and treated as
+  // success. Any other remote failure is remembered but must not block the
+  // local delete — surface it only after the local copy is gone.
+  let remoteError: DeleteError | null = null;
   if (token && hasRepoScope) {
     const res = await fetch(`${auth.apiBase}/sync/${encodeURIComponent(repoPath)}`, {
       method: 'DELETE',
@@ -28,11 +32,16 @@ export async function deleteNote(id: string, filename: string): Promise<void> {
     });
 
     if (!res.ok) {
-      const body = await res.json().catch(() => ({})) as { error?: string };
-      throw new DeleteError(body.error ?? `Delete failed: ${res.status}`);
+      const body = await res.json().catch(() => ({})) as { error?: string; message?: string };
+      const notFound = /not found/i.test(body.message ?? '');
+      if (!notFound) {
+        remoteError = new DeleteError(body.error ?? `Delete failed: ${res.status}`);
+      }
     }
   }
 
-  // Local delete after remote succeeds (or if unsigned)
+  // Always delete locally — a flaky or not-found remote never strands the file.
   files.deleteFile(id);
+
+  if (remoteError) throw remoteError;
 }
