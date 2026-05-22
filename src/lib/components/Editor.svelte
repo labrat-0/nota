@@ -12,6 +12,7 @@
   import { scrollBus } from '$lib/utils/scrollBus';
   import { nanoid } from '$lib/utils/nanoid';
   import { downscaleToDataUri, buildDocWithImage } from '$lib/utils/image';
+  import { htmlToMarkdown } from '$lib/utils/html2md';
 
   let container: HTMLDivElement;
   let view: EditorView;
@@ -42,6 +43,22 @@
       } catch {
         // Unsupported image / canvas failure — leave the editor untouched.
       }
+    }
+  }
+
+  // Convert pasted document HTML (Word / Google Docs / web) to markdown with
+  // images embedded as base64, then insert at the cursor in one transaction.
+  async function embedHtml(html: string) {
+    try {
+      const md = await htmlToMarkdown(html);
+      if (!md) return;
+      const { from, to } = view.state.selection.main;
+      view.dispatch({
+        changes: { from, to, insert: md },
+        selection: { anchor: from + md.length },
+      });
+    } catch {
+      // Conversion failed — leave the editor untouched.
     }
   }
 
@@ -105,10 +122,19 @@
           EditorView.domEventHandlers({
             paste: (event) => {
               const imgs = imageFiles(event.clipboardData);
-              if (imgs.length === 0) return false;
-              event.preventDefault();
-              void embedImages(imgs);
-              return true;
+              if (imgs.length > 0) {
+                event.preventDefault();
+                void embedImages(imgs);
+                return true;
+              }
+              // Pasting from a document: clipboard carries text/html with <img>.
+              const html = event.clipboardData?.getData('text/html');
+              if (html && /<img\b/i.test(html)) {
+                event.preventDefault();
+                void embedHtml(html);
+                return true;
+              }
+              return false;
             },
             drop: (event) => {
               const imgs = imageFiles(event.dataTransfer);
