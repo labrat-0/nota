@@ -507,7 +507,7 @@
   .btn-ai {
     border: 1px solid var(--accent);
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-fg);
   }
 
   .btn-ai:hover:not(:disabled) { opacity: 0.9; }
@@ -532,8 +532,8 @@
   .spinner {
     width: 11px;
     height: 11px;
-    border: 2px solid rgba(255, 255, 255, 0.4);
-    border-top-color: #fff;
+    border: 2px solid color-mix(in srgb, var(--accent-fg) 40%, transparent);
+    border-top-color: var(--accent-fg);
     border-radius: 50%;
     animation: spin 0.6s linear infinite;
   }
