@@ -423,8 +423,8 @@
     background: var(--accent-bg); border-color: var(--accent); color: var(--accent);
   }
   .foot-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .foot-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .foot-btn.primary:hover:not(:disabled) { opacity: 0.9; color: #fff; }
+  .foot-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .foot-btn.primary:hover:not(:disabled) { opacity: 0.9; color: var(--accent-fg); }
   .foot-btn.danger { color: #ff5555; }
   .foot-btn.danger:hover:not(:disabled) {
     background: rgba(255,85,85,0.1); border-color: #ff5555; color: #ff5555;
