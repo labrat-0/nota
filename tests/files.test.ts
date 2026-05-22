@@ -106,6 +106,19 @@ describe('folders', () => {
     expect(mod2.files.list[0].folderId).toBe(mod2.files.folders[0].id);
   });
 
+  it('replaceFromSync rebuilds folders from note folderName and assigns folderId', async () => {
+    const { files } = await import('$lib/state/files.svelte');
+    files.replaceFromSync([
+      { name: 'a.md', content: 'a', updatedAt: 1, handle: null, dirty: false, folderName: 'Work' },
+      { name: 'b.md', content: 'b', updatedAt: 1, handle: null, dirty: false, folderName: 'Work' },
+      { name: 'c.md', content: 'c', updatedAt: 1, handle: null, dirty: false, folderName: null },
+    ]);
+    expect(files.folders.map(f => f.name)).toEqual(['Work']);
+    const workId = files.folders[0].id;
+    expect(files.list.filter(f => f.folderId === workId).map(f => f.name)).toEqual(['a.md', 'b.md']);
+    expect(files.list.find(f => f.name === 'c.md')?.folderId).toBe(null);
+  });
+
   it('migrates legacy payload without folders/folderId', async () => {
     localStorage.setItem('nota-files', JSON.stringify({
       list: [{ id: 'a', name: 'old.md', content: '', dirty: false, updatedAt: 1 }],

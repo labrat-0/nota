@@ -16,6 +16,7 @@ export interface SyncNote {
   name: string
   content: string
   updatedAt: number
+  folder?: string | null
 }
 
 export async function syncNotes(localNotes: SyncNote[]): Promise<SyncNote[]> {
@@ -47,18 +48,21 @@ export async function syncNotes(localNotes: SyncNote[]): Promise<SyncNote[]> {
 // result (preserving any FileSystemFileHandles by name). Shared by the
 // Toolbar and Sidebar so the merge logic lives in exactly one place.
 export async function syncAndReplace(): Promise<void> {
-  const localNotes = files.list.map(f => ({
+  const folderName = new Map(files.folders.map(f => [f.id, f.name]))
+  const localNotes: SyncNote[] = files.list.map(f => ({
     name: f.name,
     content: f.content,
     updatedAt: f.updatedAt,
+    folder: f.folderId ? (folderName.get(f.folderId) ?? null) : null,
   }))
   const merged = await syncNotes(localNotes)
   const handleMap = new Map(files.list.map(f => [f.name, f.handle]))
-  files.replaceAll(merged.map(n => ({
+  files.replaceFromSync(merged.map(n => ({
     name: n.name,
     content: n.content,
     updatedAt: n.updatedAt,
     handle: handleMap.get(n.name) ?? null,
     dirty: false,
+    folderName: n.folder ?? null,
   })))
 }

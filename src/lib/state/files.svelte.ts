@@ -14,6 +14,7 @@ export interface FileEntry {
 export interface Folder {
   id: string;
   name: string;
+  color?: string | null;
 }
 
 const STORAGE_KEY = 'nota-files'
@@ -102,6 +103,11 @@ export const files = {
     if (folder) { folder.name = trimmed; persist(); }
   },
 
+  setFolderColor(id: string, color: string | null) {
+    const folder = _files.folders.find(f => f.id === id);
+    if (folder) { folder.color = color; persist(); }
+  },
+
   deleteFolder(id: string) {
     const index = _files.folders.findIndex(f => f.id === id);
     if (index === -1) return;
@@ -133,7 +139,7 @@ export const files = {
     if (f) { f.content = content; f.dirty = true; f.updatedAt = Date.now(); persist(); }
   },
 
-  addFile(entry: Omit<FileEntry, 'id' | 'folderId'> & { folderId?: string | null }) {
+  addFile(entry: Omit<FileEntry, 'id' | 'folderId' | 'updatedAt'> & { folderId?: string | null; updatedAt?: number }) {
     const f = { ...entry, id: nanoid(), updatedAt: entry.updatedAt ?? Date.now(), folderId: entry.folderId ?? null };
     _files.list.push(f);
     _files.activeId = f.id;
@@ -187,6 +193,32 @@ export const files = {
 
   replaceAll(entries: (Omit<FileEntry, 'id' | 'folderId'> & { folderId?: string | null })[]) {
     const newList = entries.map(e => ({ ...e, id: nanoid(), folderId: e.folderId ?? null }))
+    _files.list.length = 0
+    _files.list.push(...newList)
+    _files.activeId = newList[0]?.id ?? ''
+    persist()
+  },
+
+  // Replace the whole workspace from a sync result. Each note carries a
+  // folderName (or null); folders are rebuilt from the distinct names, reusing
+  // an existing folder's id when the name matches so collapse state survives.
+  replaceFromSync(notes: (Omit<FileEntry, 'id' | 'folderId'> & { folderName: string | null })[]) {
+    const existingByName = new Map(_files.folders.map(f => [f.name, f]))
+    const idByName = new Map<string, string>()
+    const newFolders: Folder[] = []
+    for (const n of notes) {
+      if (n.folderName && !idByName.has(n.folderName)) {
+        const folder = existingByName.get(n.folderName) ?? { id: nanoid(), name: n.folderName }
+        idByName.set(n.folderName, folder.id)
+        newFolders.push(folder)
+      }
+    }
+    const newList: FileEntry[] = notes.map(({ folderName, ...rest }) => ({
+      ...rest,
+      id: nanoid(),
+      folderId: folderName ? idByName.get(folderName)! : null,
+    }))
+    _files.folders = newFolders
     _files.list.length = 0
     _files.list.push(...newList)
     _files.activeId = newList[0]?.id ?? ''
