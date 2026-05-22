@@ -55,6 +55,15 @@ export async function syncAndReplace(): Promise<void> {
     updatedAt: f.updatedAt,
     folder: f.folderId ? (folderName.get(f.folderId) ?? null) : null,
   }))
+  // Empty folders carry no file, and git cannot represent a bare directory, so
+  // push a `.gitkeep` placeholder for each so the folder exists on GitHub and
+  // round-trips back on the next sync.
+  const usedFolderIds = new Set(files.list.map(f => f.folderId).filter(Boolean))
+  for (const folder of files.folders) {
+    if (!usedFolderIds.has(folder.id)) {
+      localNotes.push({ name: '.gitkeep', content: '', updatedAt: Date.now(), folder: folder.name })
+    }
+  }
   const merged = await syncNotes(localNotes)
   const handleMap = new Map(files.list.map(f => [f.name, f.handle]))
   files.replaceFromSync(merged.map(n => ({
