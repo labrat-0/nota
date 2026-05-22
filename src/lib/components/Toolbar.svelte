@@ -16,17 +16,37 @@
   import SettingsModal from '$lib/components/SettingsModal.svelte';
   import CloudPicker from '$lib/components/CloudPicker.svelte';
   import ConnectModal from '$lib/components/ConnectModal.svelte';
+  import { editorBus } from '$lib/state/editor-bus.svelte';
   import { syncAndReplace, SyncError } from '$lib/utils/sync';
 
   let fileInput: HTMLInputElement;
   let showAI = $state(false);
   let showTableEditor = $state(false);
-  let showMoreMenu = $state(false);
+  let showInsertMenu = $state(false);
   let showExportMenu = $state(false);
   let showImportMenu = $state(false);
   let showAccountMenu = $state(false);
   let showSettings = $state(false);
   let showConnect = $state(false);
+
+  // Ready-made markdown snippets for the Insert hub. They render as fenced
+  // code in the preview today; live diagram rendering can be layered on later.
+  const SNIPPETS: Record<string, string> = {
+    flowchart: '```mermaid\nflowchart TD\n  A[Start] --> B{Decision}\n  B -->|Yes| C[Do this]\n  B -->|No| D[Do that]\n```',
+    sequence: '```mermaid\nsequenceDiagram\n  Alice->>Bob: Request\n  Bob-->>Alice: Response\n```',
+    gantt: '```mermaid\ngantt\n  title Project plan\n  dateFormat YYYY-MM-DD\n  section Phase 1\n  Task A :a1, 2026-01-01, 7d\n  Task B :after a1, 5d\n```',
+    pie: '```mermaid\npie title Distribution\n  "A" : 40\n  "B" : 35\n  "C" : 25\n```',
+    tasklist: '- [ ] First task\n- [ ] Second task\n- [x] Completed task',
+    callout: '> **Note:** Add your callout text here.',
+    code: '```js\n// your code here\n```',
+    details: '<details>\n<summary>Click to expand</summary>\n\nHidden content here.\n\n</details>',
+    divider: '\n---\n',
+  };
+
+  function insertSnippet(key: keyof typeof SNIPPETS) {
+    editorBus.insert('\n' + SNIPPETS[key] + '\n');
+    showInsertMenu = false;
+  }
   let exportError = $state<string | null>(null);
   let importToast = $state<string | null>(null);
   let importToastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -42,12 +62,12 @@
   let syncError = $state<string | null>(null)
 
   function closeMenus() {
-    showMoreMenu = false; showExportMenu = false; showImportMenu = false; showAccountMenu = false;
+    showInsertMenu = false; showExportMenu = false; showImportMenu = false; showAccountMenu = false;
   }
 
   function toggleAccountMenu() {
     showAccountMenu = !showAccountMenu
-    showMoreMenu = false
+    showInsertMenu = false
     showExportMenu = false
     showImportMenu = false
   }
@@ -214,7 +234,7 @@
     <div class="menu-wrapper">
       <button
         class="btn-secondary import-btn"
-        onclick={() => { showImportMenu = !showImportMenu; showExportMenu = false; showMoreMenu = false; showAccountMenu = false; }}
+        onclick={() => { showImportMenu = !showImportMenu; showExportMenu = false; showInsertMenu = false; showAccountMenu = false; }}
         title="Import a document"
         aria-label="Import document"
         aria-haspopup="menu"
@@ -251,22 +271,45 @@
       {/if}
     </div>
 
-    <button
-      class="btn-secondary ai-btn"
-      onclick={() => { showAI = true; }}
-      title="AI — generate a document"
-      aria-label="AI document generator"
-    >
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
-        <path d="M12 2l1.9 5.6L19.5 9.5 13.9 11.4 12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.95 2.8L22.75 17.75 19.95 18.7 19 21.5l-.95-2.8L15.25 17.75 18.05 16.8z"/>
-      </svg>
-      AI
-    </button>
+    <div class="menu-wrapper">
+      <button
+        class="btn-secondary ai-btn"
+        onclick={() => { showInsertMenu = !showInsertMenu; showExportMenu = false; showImportMenu = false; showAccountMenu = false; }}
+        title="Insert — AI, tables, diagrams, blocks"
+        aria-label="Insert menu"
+        aria-haspopup="menu"
+        aria-expanded={showInsertMenu}
+      >
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+          <path d="M12 2l1.9 5.6L19.5 9.5 13.9 11.4 12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.95 2.8L22.75 17.75 19.95 18.7 19 21.5l-.95-2.8L15.25 17.75 18.05 16.8z"/>
+        </svg>
+        Insert ▾
+      </button>
+      {#if showInsertMenu}
+        <div class="menu-dropdown" role="menu">
+          <button onclick={() => { showAI = true; showInsertMenu = false; }} class="menu-option">✨ AI Generate…</button>
+          <button onclick={() => { showTableEditor = true; showInsertMenu = false; }} class="menu-option" disabled={!files.activeFile}>▦ Table…</button>
+          <div class="menu-divider"></div>
+          <span class="menu-heading">Diagrams</span>
+          <button onclick={() => insertSnippet('flowchart')} class="menu-option" disabled={!files.activeFile}>Flowchart</button>
+          <button onclick={() => insertSnippet('sequence')} class="menu-option" disabled={!files.activeFile}>Sequence</button>
+          <button onclick={() => insertSnippet('gantt')} class="menu-option" disabled={!files.activeFile}>Gantt chart</button>
+          <button onclick={() => insertSnippet('pie')} class="menu-option" disabled={!files.activeFile}>Pie chart</button>
+          <div class="menu-divider"></div>
+          <span class="menu-heading">Blocks</span>
+          <button onclick={() => insertSnippet('tasklist')} class="menu-option" disabled={!files.activeFile}>Task list</button>
+          <button onclick={() => insertSnippet('callout')} class="menu-option" disabled={!files.activeFile}>Callout</button>
+          <button onclick={() => insertSnippet('code')} class="menu-option" disabled={!files.activeFile}>Code block</button>
+          <button onclick={() => insertSnippet('details')} class="menu-option" disabled={!files.activeFile}>Collapsible</button>
+          <button onclick={() => insertSnippet('divider')} class="menu-option" disabled={!files.activeFile}>Divider</button>
+        </div>
+      {/if}
+    </div>
 
     <div class="menu-wrapper">
       <button
         class="btn-secondary"
-        onclick={() => { showExportMenu = !showExportMenu; showMoreMenu = false; showAccountMenu = false; }}
+        onclick={() => { showExportMenu = !showExportMenu; showInsertMenu = false; showAccountMenu = false; }}
         disabled={!files.activeFile}
         title="Export current file"
         aria-haspopup="menu"
@@ -306,7 +349,7 @@
 
     <button
       class="btn-icon"
-      onclick={() => { showSettings = true; showMoreMenu = false; showExportMenu = false; showAccountMenu = false; }}
+      onclick={() => { showSettings = true; showInsertMenu = false; showExportMenu = false; showAccountMenu = false; }}
       title="Settings"
       aria-label="Open settings"
     >
@@ -315,30 +358,6 @@
         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
       </svg>
     </button>
-
-    <div class="menu-wrapper">
-      <button
-        class="btn-icon"
-        onclick={() => { showMoreMenu = !showMoreMenu; showExportMenu = false; showAccountMenu = false; }}
-        title="More actions"
-        aria-label="More actions"
-        aria-haspopup="menu"
-        aria-expanded={showMoreMenu}
-      >
-        ⋯
-      </button>
-      {#if showMoreMenu}
-        <div class="menu-dropdown" role="menu">
-          <button
-            onclick={() => { showTableEditor = true; showMoreMenu = false; }}
-            class="menu-option"
-            disabled={!files.activeFile}
-          >
-            Insert Table
-          </button>
-        </div>
-      {/if}
-    </div>
 
     <input
       bind:this={fileInput}
@@ -751,9 +770,13 @@
 
   /* Mobile responsive breakpoint */
   @media (max-width: 640px) {
+    /* Let the toolbar wrap instead of pushing buttons off-screen in portrait. */
     .toolbar {
-      height: 40px;
-      padding: 0 0.5rem;
+      height: auto;
+      min-height: 40px;
+      padding: 0.25rem 0.5rem;
+      flex-wrap: wrap;
+      row-gap: 0.3rem;
     }
 
     .logo {
@@ -771,8 +794,12 @@
       display: none;
     }
 
+    .toolbar-left { min-width: 0; flex-shrink: 1; }
+
     .toolbar-right {
       gap: 0.35rem;
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
 
     .btn-secondary {
