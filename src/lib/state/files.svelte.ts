@@ -18,10 +18,43 @@ export interface Folder {
 
 const STORAGE_KEY = 'nota-files'
 
+const WELCOME_CONTENT = `# Welcome to Nota 👋
+
+A fast, local-first markdown editor. Everything you write is saved in your
+browser automatically — no account needed to start.
+
+## Get started
+- Type here. The **live preview** updates as you write.
+- Press the toolbar buttons to toggle the sidebar and preview.
+
+## Organize with folders
+- Click **📁 New Folder** at the bottom of the sidebar.
+- **Drag** any document onto a folder to file it — drag back to **Unfiled** to remove.
+- Deleting a folder keeps its files (they move to Unfiled).
+
+## More features
+- **Templates** — 40+ starting points (blog, spec, README, and more).
+- **Focus mode** — distraction-free writing with a word goal.
+- **Visual table editor** — build GFM tables without the syntax.
+- **Import** — drop in a \`.docx\` and Nota converts it to markdown.
+- **Export** — Markdown, plus PDF / HTML / DOCX / EPUB / RST.
+- **Sync** — push notes to GitHub, or link Drive / OneDrive / Dropbox.
+- **AI template-fill** — bring your own API key (stored in your browser).
+
+## On mobile / as an app
+- **Install it**: use your browser's *Install app* / *Add to Home Screen* —
+  Nota runs offline as a PWA.
+- On phones, switch between **Files · Edit · Preview** with the bottom tab bar.
+
+---
+
+*This welcome note is yours — edit or delete it freely.*
+`;
+
 const initialFile: FileEntry = {
   id: nanoid(),
-  name: 'untitled.md',
-  content: '',
+  name: 'welcome.md',
+  content: WELCOME_CONTENT,
   handle: null,
   dirty: false,
   updatedAt: Date.now(),
