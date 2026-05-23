@@ -8,13 +8,13 @@ function secret(): string {
   return s
 }
 
-export async function signToken(payload: { sub: string; login: string }): Promise<string> {
+export async function signToken(payload: { sub: string; login: string; ver?: number }): Promise<string> {
   return sign(
-    { ...payload, exp: Math.floor(Date.now() / 1000) + SEVEN_DAYS },
+    { ...payload, ver: payload.ver ?? 0, exp: Math.floor(Date.now() / 1000) + SEVEN_DAYS },
     secret()
   )
 }
 
-export async function verifyToken(token: string): Promise<{ sub: string; login: string; exp: number }> {
-  return verify(token, secret(), 'HS256') as Promise<{ sub: string; login: string; exp: number }>
+export async function verifyToken(token: string): Promise<{ sub: string; login: string; ver?: number; exp: number }> {
+  return verify(token, secret(), 'HS256') as Promise<{ sub: string; login: string; ver?: number; exp: number }>
 }

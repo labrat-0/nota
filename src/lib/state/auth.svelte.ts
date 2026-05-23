@@ -60,6 +60,15 @@ export const auth = {
   },
 
   logout() {
+    // Best-effort server-side revocation (invalidates this + any other token
+    // for the account), then clear local state regardless of the outcome.
+    const token = this.getToken()
+    if (token) {
+      void fetch(`${API_BASE}/auth/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => { /* offline — local clear still happens */ })
+    }
     removeKey(TOKEN_KEY)
     _auth.user = null
   },

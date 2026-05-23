@@ -9,10 +9,11 @@ export interface User {
   github_token_scope: string | null
   created_at: string
   plan: string | null
+  token_version: number
 }
 
 export type AppVariables = {
   db: Database
-  user?: { sub: string; login: string }
+  user?: { sub: string; login: string; ver: number }
   dbUser?: User
 }

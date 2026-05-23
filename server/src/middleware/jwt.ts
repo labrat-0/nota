@@ -13,7 +13,7 @@ export async function jwtMiddleware(
   }
   try {
     const payload = await verifyToken(auth.slice(7))
-    c.set('user', { sub: payload.sub, login: payload.login })
+    c.set('user', { sub: payload.sub, login: payload.login, ver: payload.ver ?? 0 })
     await next()
   } catch {
     return c.json({ error: 'unauthorized' }, 401)
@@ -27,10 +27,14 @@ export async function userMiddleware(
   c: Context<{ Variables: AppVariables }>,
   next: Next
 ): Promise<Response | void> {
-  const sub = c.get('user')?.sub
+  const claims = c.get('user')
   const db = c.get('db')!
-  const user = sub ? getUserByGithubId(db, Number(sub)) : null
+  const user = claims?.sub ? getUserByGithubId(db, Number(claims.sub)) : null
   if (!user) return c.json({ error: 'unauthorized' }, 401)
+  // Reject tokens issued before the last logout / revocation.
+  if ((claims!.ver ?? 0) !== user.token_version) {
+    return c.json({ error: 'unauthorized' }, 401)
+  }
   c.set('dbUser', user)
   await next()
 }
