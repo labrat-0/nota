@@ -272,6 +272,28 @@ describe('POST /sync', () => {
     expect(last).toBe(429)
   })
 
+  it('still returns readable files when one remote file fails to fetch', async () => {
+    makeUser()
+    const token = await makeToken()
+    mockListRepoFiles.mockImplementation(async () => [
+      { name: 'good.md', sha: 'g' },
+      { name: 'bad.md', sha: 'b' },
+    ])
+    mockGetFileWithCommitTime.mockImplementation(async (_t, _l, name: string, sha: string) => {
+      if (name === 'bad.md') throw new Error('boom')
+      return { name, content: '# Good', sha, remoteCommitTime: 5 }
+    })
+    const res = await app.request('/sync', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: '[]',
+    })
+    expect(res.status).toBe(200)
+    const body = await res.json() as Array<{ name: string }>
+    expect(body.map(n => n.name)).toContain('good.md')
+    expect(body.map(n => n.name)).not.toContain('bad.md')
+  })
+
   it('pushes local-only file to GitHub and returns it', async () => {
     makeUser()
     const token = await makeToken()

@@ -62,9 +62,17 @@ export function syncRoutes(): Hono<{ Variables: AppVariables }> {
       await ensureRepo(token, login)
 
       const remoteList = await listRepoFiles(token, login)
-      const remoteFiles = await Promise.all(
+      // allSettled so one unreadable file (transient GitHub error, bad decode)
+      // doesn't abort the whole sync/pull — the rest still come through.
+      const settled = await Promise.allSettled(
         remoteList.map(f => getFileWithCommitTime(token, login, f.name, f.sha))
       )
+      const remoteFiles = settled
+        .filter((r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof getFileWithCommitTime>>> => r.status === 'fulfilled')
+        .map(r => r.value)
+      for (const r of settled) {
+        if (r.status === 'rejected') console.error('sync: skipped unreadable remote file:', r.reason)
+      }
 
       // Key by repo path (folder/name) so the same name in two folders is distinct.
       const remoteMap = new Map(remoteFiles.map(f => [f.name, f]))  // f.name is the path
