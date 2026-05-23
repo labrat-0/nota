@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { logger } from 'hono/logger'
 import { Database } from 'bun:sqlite'
 import type { AppVariables } from './types'
 import { authRoutes } from './routes/auth'
@@ -15,6 +16,10 @@ export function createApp(db: Database): Hono<{ Variables: AppVariables }> {
   const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET ?? ''
 
   const app = new Hono<{ Variables: AppVariables }>()
+
+  // Request logging (method, path, status, latency) for basic observability.
+  // Alerting on these is an infra concern (ship logs to a sink + alarms).
+  app.use('*', logger())
 
   app.use('*', cors({
     origin: ['https://nota.ratlabs.tech', FRONTEND_URL],
