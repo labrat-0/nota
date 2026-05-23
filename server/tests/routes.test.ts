@@ -29,6 +29,8 @@ beforeAll(() => {
   process.env.GITHUB_CLIENT_SECRET = 'test-client-secret'
   process.env.FRONTEND_URL = 'http://localhost:5173'
   process.env.API_URL = 'http://localhost:3000'
+  // 32 bytes base64 — exercises token encryption at rest.
+  process.env.TOKEN_ENC_KEY = Buffer.alloc(32, 7).toString('base64')
 })
 
 let db: Database
@@ -391,10 +393,25 @@ describe('POST /sync', () => {
 })
 
 describe('POST /export', () => {
-  it('rejects an invalid format with 400 (no auth required)', async () => {
+  async function authedUser() {
+    upsertUser(db, { github_id: 200, login: 'expuser', avatar_url: null, github_access_token: 'ghs_x', github_token_scope: 'read:user' })
+    return signToken({ sub: '200', login: 'expuser' })
+  }
+
+  it('returns 401 without an Authorization header', async () => {
     const res = await app.request('/export', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: '# Hi', format: 'html' }),
+    })
+    expect(res.status).toBe(401)
+  })
+
+  it('rejects an invalid format with 400 when authed', async () => {
+    const token = await authedUser()
+    const res = await app.request('/export', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ content: '# Hi', format: 'bogus' }),
     })
     expect(res.status).toBe(400)
@@ -402,15 +419,60 @@ describe('POST /export', () => {
     expect(body.error).toBe('invalid_format')
   })
 
-  it('rejects missing content with 400 (no auth required)', async () => {
+  it('rejects missing content with 400 when authed', async () => {
+    const token = await authedUser()
     const res = await app.request('/export', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ format: 'html' }),
     })
     expect(res.status).toBe(400)
     const body = await res.json() as { error: string }
     expect(body.error).toBe('missing_content')
+  })
+
+  it('rejects oversized content with 413', async () => {
+    const token = await authedUser()
+    const res = await app.request('/export', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: 'x'.repeat(2_000_001), format: 'html' }),
+    })
+    expect(res.status).toBe(413)
+  })
+})
+
+describe('GitHub login handoff', () => {
+  it('exchanges a one-shot handoff code for a JWT, single use only', async () => {
+    upsertUser(db, { github_id: 300, login: 'logiuser', avatar_url: null, github_access_token: 'ghs_y', github_token_scope: 'read:user' })
+    const { createAuthHandoff } = await import('../src/db/schema')
+    const code = createAuthHandoff(db, 300)
+
+    const res = await app.request('/auth/exchange', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ handoff: code }),
+    })
+    expect(res.status).toBe(200)
+    const body = await res.json() as { token: string }
+    expect(typeof body.token).toBe('string')
+
+    // Replay must fail.
+    const replay = await app.request('/auth/exchange', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ handoff: code }),
+    })
+    expect(replay.status).toBe(401)
+  })
+
+  it('rejects an unknown handoff code with 401', async () => {
+    const res = await app.request('/auth/exchange', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ handoff: 'nope' }),
+    })
+    expect(res.status).toBe(401)
   })
 })
 

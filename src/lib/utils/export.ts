@@ -33,10 +33,16 @@ export async function exportToFormat(
   const mimeType = FORMAT_MIME_TYPES[format];
   const ext = FORMAT_EXTENSIONS[format];
 
+  const token = auth.getToken();
+  if (!token) throw new ExportError('Sign in to export to this format');
+
   try {
     const res = await fetch(`${auth.apiBase}/export`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
       body: JSON.stringify({ content, format }),
     });
 
