@@ -78,22 +78,18 @@
 
   onMount(() => {
     const params = new URLSearchParams(window.location.search)
-    const token = params.get('token')
+    const session = params.get('session')
+    const token = params.get('token') // legacy redirect, kept for transition
     const errorParam = params.get('error')
     const cloud = params.get('cloud')
     const cloudProvider = params.get('provider')
 
-    if (token || errorParam || cloud) {
+    if (session || token || errorParam || cloud) {
       const url = new URL(window.location.href)
-      url.searchParams.delete('token')
-      url.searchParams.delete('error')
-      url.searchParams.delete('cloud')
-      url.searchParams.delete('provider')
+      for (const p of ['session', 'token', 'error', 'cloud', 'provider']) {
+        url.searchParams.delete(p)
+      }
       history.replaceState({}, '', url)
-    }
-
-    if (token) {
-      auth.setToken(token)
     }
 
     if (errorParam === 'auth_failed') {
@@ -104,7 +100,11 @@
       auth.setError(`Could not link ${cloudProvider}. Please try again.`)
     }
 
-    autoSync()
+    void (async () => {
+      if (session) await auth.exchangeSession(session);
+      else if (token) auth.setToken(token);
+      autoSync();
+    })();
 
     // Check mobile on mount
     checkMobile()
