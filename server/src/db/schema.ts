@@ -30,6 +30,8 @@ export function migrate(db: Database): void {
   try { db.run(`ALTER TABLE users ADD COLUMN github_access_token TEXT`) } catch {}
   try { db.run(`ALTER TABLE users ADD COLUMN github_token_scope TEXT`) } catch {}
   try { db.run(`ALTER TABLE users ADD COLUMN plan TEXT DEFAULT 'free'`) } catch {}
+  // Bumped on logout to invalidate every previously-issued JWT for the user.
+  try { db.run(`ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0`) } catch {}
 
   // Cloud provider tokens — one row per (user, provider).
   db.run(`
@@ -111,6 +113,11 @@ export function getUserById(db: Database, id: number): User | null {
   return decryptUser(db.query<User, [number]>(
     'SELECT * FROM users WHERE id = ?'
   ).get(id))
+}
+
+// Invalidate all of a user's outstanding JWTs (logout / compromise response).
+export function bumpTokenVersion(db: Database, github_id: number): void {
+  db.run('UPDATE users SET token_version = token_version + 1 WHERE github_id = ?', [github_id])
 }
 
 export function getConnectedAccount(
