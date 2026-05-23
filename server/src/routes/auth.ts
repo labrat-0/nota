@@ -3,6 +3,7 @@ import { getCookie, setCookie } from 'hono/cookie'
 import type { AppVariables } from '../types'
 import { upsertUser, createAuthHandoff, consumeAuthHandoff, getUserByGithubId } from '../db/schema'
 import { signToken } from '../lib/jwt'
+import { rateLimit, clientIp } from '../middleware/ratelimit'
 
 interface AuthConfig {
   GITHUB_CLIENT_ID: string
@@ -14,6 +15,10 @@ interface AuthConfig {
 export function authRoutes(config: AuthConfig): Hono<{ Variables: AppVariables }> {
   const { GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, FRONTEND_URL, API_URL } = config
   const app = new Hono<{ Variables: AppVariables }>()
+
+  // Per-IP limit on the unauthenticated auth endpoints to blunt abuse / brute
+  // force of the callback and handoff exchange.
+  const authLimiter = rateLimit({ limit: 30, windowMs: 60_000, key: clientIp })
 
   app.get('/github', (c) => {
     const state = crypto.randomUUID()
@@ -33,7 +38,7 @@ export function authRoutes(config: AuthConfig): Hono<{ Variables: AppVariables }
     return c.redirect(`https://github.com/login/oauth/authorize?${params}`)
   })
 
-  app.get('/callback', async (c) => {
+  app.get('/callback', authLimiter, async (c) => {
     const code = c.req.query('code')
     const state = c.req.query('state')
     const cookieState = getCookie(c, 'oauth_state')
@@ -85,7 +90,7 @@ export function authRoutes(config: AuthConfig): Hono<{ Variables: AppVariables }
 
   // Exchange a one-shot handoff code for the session JWT. Called by the
   // frontend right after the login redirect.
-  app.post('/exchange', async (c) => {
+  app.post('/exchange', authLimiter, async (c) => {
     let body: { handoff?: string }
     try {
       body = await c.req.json() as { handoff?: string }
