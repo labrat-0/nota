@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { AppVariables } from '../types'
 import { jwtMiddleware, userMiddleware } from '../middleware/jwt'
+import { rateLimit } from '../middleware/ratelimit'
 import { ensureRepo, listRepoFiles, getFileWithCommitTime, putFile, deleteFile } from '../lib/github'
 
 interface NotePayload {
@@ -15,6 +16,14 @@ function notePath(n: { name: string; folder?: string | null }): string {
   return n.folder ? `${n.folder}/${n.name}` : n.name
 }
 
+// Reject names/folders that could traverse out of the repo notes path. Folders
+// are single-level and names are bare filenames, so neither may contain a
+// slash or "..".
+function isPathSafe(n: NotePayload): boolean {
+  const segs = [n.folder, n.name].filter((s): s is string => !!s)
+  return n.name.length > 0 && segs.every(s => !s.includes('/') && !s.includes('..'))
+}
+
 // Split a repo-relative path back into folder (single level) + name.
 function splitPath(path: string): { name: string; folder: string | null } {
   const idx = path.indexOf('/')
@@ -25,7 +34,9 @@ function splitPath(path: string): { name: string; folder: string | null } {
 export function syncRoutes(): Hono<{ Variables: AppVariables }> {
   const app = new Hono<{ Variables: AppVariables }>()
 
-  app.post('/', jwtMiddleware, userMiddleware, async (c) => {
+  const syncLimiter = rateLimit({ limit: 60, windowMs: 60_000, key: (c) => String(c.get('dbUser')!.id) })
+
+  app.post('/', jwtMiddleware, userMiddleware, syncLimiter, async (c) => {
     const user = c.get('dbUser')!
 
     const scope = user.github_token_scope ?? ''
@@ -41,6 +52,10 @@ export function syncRoutes(): Hono<{ Variables: AppVariables }> {
       localNotes = await c.req.json() as NotePayload[]
     } catch {
       return c.json({ error: 'invalid_body' }, 400)
+    }
+
+    if (!Array.isArray(localNotes) || !localNotes.every(isPathSafe)) {
+      return c.json({ error: 'invalid_path' }, 400)
     }
 
     try {
