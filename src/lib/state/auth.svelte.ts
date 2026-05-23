@@ -35,6 +35,26 @@ export const auth = {
     saveString(TOKEN_KEY, token)
   },
 
+  // Exchange a one-shot login handoff code (from the OAuth redirect) for the
+  // session JWT, keeping the token out of the URL.
+  async exchangeSession(handoff: string): Promise<void> {
+    try {
+      const res = await fetch(`${API_BASE}/auth/exchange`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handoff }),
+      })
+      if (res.ok) {
+        const { token } = await res.json() as { token: string }
+        this.setToken(token)
+      } else {
+        _auth.error = 'Sign in failed. Please try again.'
+      }
+    } catch {
+      _auth.error = 'Sign in failed. Please try again.'
+    }
+  },
+
   getToken(): string | null {
     return loadString(TOKEN_KEY)
   },
