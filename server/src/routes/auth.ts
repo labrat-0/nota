@@ -1,9 +1,10 @@
 import { Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import type { AppVariables } from '../types'
-import { upsertUser, createAuthHandoff, consumeAuthHandoff, getUserByGithubId } from '../db/schema'
+import { upsertUser, createAuthHandoff, consumeAuthHandoff, getUserByGithubId, bumpTokenVersion } from '../db/schema'
 import { signToken } from '../lib/jwt'
 import { rateLimit, clientIp } from '../middleware/ratelimit'
+import { jwtMiddleware, userMiddleware } from '../middleware/jwt'
 
 interface AuthConfig {
   GITHUB_CLIENT_ID: string
@@ -106,8 +107,17 @@ export function authRoutes(config: AuthConfig): Hono<{ Variables: AppVariables }
     const user = getUserByGithubId(db, github_id)
     if (!user) return c.json({ error: 'invalid_handoff' }, 401)
 
-    const token = await signToken({ sub: String(user.github_id), login: user.login })
+    const token = await signToken({ sub: String(user.github_id), login: user.login, ver: user.token_version })
     return c.json({ token })
+  })
+
+  // Server-side logout: bump the user's token version so every outstanding JWT
+  // (including this one) is rejected on its next request.
+  app.post('/logout', jwtMiddleware, userMiddleware, (c) => {
+    const db = c.get('db')
+    const user = c.get('dbUser')!
+    bumpTokenVersion(db, user.github_id)
+    return c.json({ ok: true })
   })
 
   return app
