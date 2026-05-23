@@ -31,13 +31,20 @@
   // app still loads.
   async function autoSync() {
     await auth.init();
-    if (!auth.user?.has_repo_scope) return;
+    if (!auth.user) return;
+    if (!auth.user.has_repo_scope) {
+      auth.setError('GitHub repo access not granted — sign out and sign in again to enable sync.');
+      return;
+    }
     await ready;
     try {
       if (files.isPristineDefault()) await pullFromRemote();
       else await syncAndReplace();
-    } catch {
-      // non-fatal — manual Sync remains available
+    } catch (err) {
+      // Non-fatal to app load, but surface it so a failed pull is diagnosable
+      // instead of silently doing nothing.
+      console.error('Auto-sync failed:', err);
+      auth.setError(err instanceof Error ? `Sync failed: ${err.message}` : 'Sync failed.');
     }
   }
 
