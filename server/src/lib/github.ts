@@ -47,6 +47,9 @@ export async function ensureRepo(token: string, login: string): Promise<void> {
 
 // List every .md file in the repo, recursively, returning repo-relative paths
 // (e.g. "Work/note.md") so single-level folders round-trip as subdirectories.
+// Returns every file (not just .md): Nota lets a note be named anything and
+// pushes it as-is, so pull must be symmetric or those files (and any folder
+// without a .md, e.g. one holding only a .gitkeep) silently disappear on sync.
 export async function listRepoFiles(token: string, login: string): Promise<Array<{ name: string; sha: string }>> {
   const res = await fetch(`${GH_API}/repos/${login}/nota-notes/git/trees/HEAD?recursive=1`, {
     headers: ghHeaders(token),
@@ -55,7 +58,7 @@ export async function listRepoFiles(token: string, login: string): Promise<Array
   if (!res.ok) throw new Error(`Failed to list repo contents: ${res.status}`)
   const data = await res.json() as { tree: Array<{ path: string; sha: string; type: string }> }
   return data.tree
-    .filter(t => t.type === 'blob' && t.path.endsWith('.md'))
+    .filter(t => t.type === 'blob')
     .map(t => ({ name: t.path, sha: t.sha }))
 }
 
