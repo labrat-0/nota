@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import type { AppVariables } from '../types'
-import { upsertUser } from '../db/schema'
+import { upsertUser, createAuthHandoff, consumeAuthHandoff, getUserByGithubId } from '../db/schema'
 import { signToken } from '../lib/jwt'
 
 interface AuthConfig {
@@ -73,13 +73,36 @@ export function authRoutes(config: AuthConfig): Hono<{ Variables: AppVariables }
         github_access_token: tokenData.access_token,
         github_token_scope: tokenData.scope ?? '',
       })
-      const token = await signToken({ sub: String(user.github_id), login: user.login })
-
-      return c.redirect(`${FRONTEND_URL}?token=${token}`)
+      // Hand off via a one-shot code rather than putting the JWT in the URL
+      // (which would leak through history, Referer, and logs).
+      const handoff = createAuthHandoff(db, user.github_id)
+      return c.redirect(`${FRONTEND_URL}?session=${handoff}`)
     } catch (err) {
       console.error('OAuth callback error:', err)
       return c.redirect(`${FRONTEND_URL}?error=auth_failed`)
     }
+  })
+
+  // Exchange a one-shot handoff code for the session JWT. Called by the
+  // frontend right after the login redirect.
+  app.post('/exchange', async (c) => {
+    let body: { handoff?: string }
+    try {
+      body = await c.req.json() as { handoff?: string }
+    } catch {
+      return c.json({ error: 'invalid_json' }, 400)
+    }
+    if (!body.handoff) return c.json({ error: 'missing_handoff' }, 400)
+
+    const db = c.get('db')
+    const github_id = consumeAuthHandoff(db, body.handoff)
+    if (github_id == null) return c.json({ error: 'invalid_handoff' }, 401)
+
+    const user = getUserByGithubId(db, github_id)
+    if (!user) return c.json({ error: 'invalid_handoff' }, 401)
+
+    const token = await signToken({ sub: String(user.github_id), login: user.login })
+    return c.json({ token })
   })
 
   return app

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { marked } from 'marked';
+  import DOMPurify from 'dompurify';
+  import { browser } from '$app/environment';
   import { files } from '$lib/state/files.svelte';
   import { editorPrefs } from '$lib/state/editorPrefs.svelte';
   import { scrollBus } from '$lib/utils/scrollBus';
@@ -12,9 +14,17 @@
   let suppressEmit = false;
   let unsub: (() => void) | null = null;
 
+  // Sanitize the rendered HTML: note content can carry raw HTML (paste, .docx,
+  // GitHub sync) which {@html} would otherwise execute. DOMPurify keeps safe
+  // markup (incl. base64 data: images) and strips scripts / event handlers.
   let html = $derived(
     files.activeFile?.content
-      ? (marked.parse(files.activeFile.content) as string)
+      ? (() => {
+          const rendered = marked.parse(files.activeFile.content) as string;
+          // DOMPurify needs a DOM; only runs in the browser. SSR/prerender only
+          // ever renders the trusted default welcome doc.
+          return browser ? DOMPurify.sanitize(rendered) : rendered;
+        })()
       : '<p class="preview-placeholder">Nothing to preview yet.</p>'
   );
 
