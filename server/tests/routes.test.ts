@@ -504,6 +504,25 @@ describe('GitHub login handoff', () => {
   })
 })
 
+describe('Token revocation', () => {
+  it('rejects a previously valid token after logout', async () => {
+    upsertUser(db, { github_id: 400, login: 'revuser', avatar_url: null, github_access_token: 'g', github_token_scope: 'read:user' })
+    const token = await signToken({ sub: '400', login: 'revuser', ver: 0 })
+
+    // Works before logout.
+    let res = await app.request('/me', { headers: { Authorization: `Bearer ${token}` } })
+    expect(res.status).toBe(200)
+
+    // Logout bumps the token version.
+    res = await app.request('/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+    expect(res.status).toBe(200)
+
+    // Same token is now rejected.
+    res = await app.request('/me', { headers: { Authorization: `Bearer ${token}` } })
+    expect(res.status).toBe(401)
+  })
+})
+
 describe('Cloud OAuth launch flow', () => {
   it('returns 404 for unknown provider on /start', async () => {
     const res = await app.request('/cloud/bogus/start')
