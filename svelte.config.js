@@ -12,6 +12,25 @@ const config = {
 		adapter: adapter({
 			fallback: '404.html',
 		}),
+		// Hash-based CSP: SvelteKit hashes its own inline hydration scripts, so
+		// script-src stays 'self' without 'unsafe-inline'. Defense-in-depth for
+		// the preview render (DOMPurify is the primary XSS control).
+		// https: covers avatars, BYOK AI providers, and remote images fetched
+		// during rich paste. frame-ancestors can't live in a meta tag — set via
+		// host headers later.
+		csp: {
+			mode: 'hash',
+			directives: {
+				'default-src': ['self'],
+				'script-src': ['self'],
+				'style-src': ['self', 'unsafe-inline'],
+				'img-src': ['self', 'data:', 'https:'],
+				'font-src': ['self', 'data:'],
+				'connect-src': ['self', 'https:'],
+				'object-src': ['none'],
+				'base-uri': ['self'],
+			},
+		},
 	},
 };
 

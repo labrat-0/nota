@@ -244,6 +244,34 @@ describe('POST /sync', () => {
     expect(body.error).toBe('repo_scope_required')
   })
 
+  it('rejects a path-traversal note with 400', async () => {
+    makeUser()
+    const token = await makeToken()
+    const res = await app.request('/sync', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify([{ name: '../evil.md', content: 'x', updatedAt: 1 }]),
+    })
+    expect(res.status).toBe(400)
+    expect((await res.json() as { error: string }).error).toBe('invalid_path')
+  })
+
+  it('rate-limits after 60 requests in the window', async () => {
+    makeUser()
+    const token = await makeToken()
+    mockListRepoFiles.mockImplementation(async () => [])
+    let last = 200
+    for (let i = 0; i < 61; i++) {
+      const res = await app.request('/sync', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: '[]',
+      })
+      last = res.status
+    }
+    expect(last).toBe(429)
+  })
+
   it('pushes local-only file to GitHub and returns it', async () => {
     makeUser()
     const token = await makeToken()
