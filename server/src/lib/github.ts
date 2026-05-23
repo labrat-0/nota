@@ -73,7 +73,9 @@ export async function getFileWithCommitTime(
   })
   if (!contentRes.ok) throw new Error(`Failed to get file ${filename}: ${contentRes.status}`)
   const contentData = await contentRes.json() as { content: string; sha: string }
-  const content = atob(contentData.content.replace(/\n/g, ''))
+  // Reverse putFile's btoa(unescape(encodeURIComponent(...))) so multibyte
+  // UTF-8 (e.g. emoji) round-trips intact instead of decoding as Latin-1.
+  const content = decodeURIComponent(escape(atob(contentData.content.replace(/\n/g, ''))))
 
   // Get last commit time for this file
   const commitRes = await fetch(
