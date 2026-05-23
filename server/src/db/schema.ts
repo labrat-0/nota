@@ -1,5 +1,6 @@
 import type { Database } from 'bun:sqlite'
 import type { User } from '../types'
+import { encryptSecret, decryptSecret } from '../lib/crypto'
 
 export type CloudProvider = 'dropbox' | 'google' | 'onedrive' | 'bitbucket'
 
@@ -57,6 +58,18 @@ export function migrate(db: Database): void {
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     )
   `)
+
+  // Short-lived one-shot handoff codes for the GitHub login redirect, so the
+  // session JWT is never placed in a URL. The frontend exchanges the code for
+  // the JWT via POST /auth/exchange.
+  db.run(`
+    CREATE TABLE IF NOT EXISTS auth_handoffs (
+      token       TEXT PRIMARY KEY,
+      github_id   INTEGER NOT NULL,
+      expires_at  INTEGER NOT NULL,
+      used_at     INTEGER
+    )
+  `)
 }
 
 export function upsertUser(
@@ -69,7 +82,7 @@ export function upsertUser(
     github_token_scope: string
   }
 ): User {
-  return db.query<User, [number, string, string | null, string, string]>(`
+  const user = db.query<User, [number, string, string | null, string | null, string]>(`
     INSERT INTO users (github_id, login, avatar_url, github_access_token, github_token_scope)
     VALUES (?, ?, ?, ?, ?)
     ON CONFLICT (github_id) DO UPDATE SET
@@ -78,19 +91,26 @@ export function upsertUser(
       github_access_token = excluded.github_access_token,
       github_token_scope  = excluded.github_token_scope
     RETURNING *
-  `).get(data.github_id, data.login, data.avatar_url, data.github_access_token, data.github_token_scope)!
+  `).get(data.github_id, data.login, data.avatar_url, encryptSecret(data.github_access_token), data.github_token_scope)!
+  return decryptUser(user)
+}
+
+// Decrypt the stored GitHub token so callers always see plaintext.
+function decryptUser(user: User | null): User | null {
+  if (user) user.github_access_token = decryptSecret(user.github_access_token) ?? null
+  return user
 }
 
 export function getUserByGithubId(db: Database, github_id: number): User | null {
-  return db.query<User, [number]>(
+  return decryptUser(db.query<User, [number]>(
     'SELECT * FROM users WHERE github_id = ?'
-  ).get(github_id)
+  ).get(github_id))
 }
 
 export function getUserById(db: Database, id: number): User | null {
-  return db.query<User, [number]>(
+  return decryptUser(db.query<User, [number]>(
     'SELECT * FROM users WHERE id = ?'
-  ).get(id)
+  ).get(id))
 }
 
 export function getConnectedAccount(
@@ -98,16 +118,21 @@ export function getConnectedAccount(
   user_id: number,
   provider: CloudProvider,
 ): ConnectedAccount | null {
-  return db.query<ConnectedAccount, [number, string]>(
+  const acct = db.query<ConnectedAccount, [number, string]>(
     'SELECT * FROM connected_accounts WHERE user_id = ? AND provider = ?'
   ).get(user_id, provider)
+  if (acct) {
+    acct.access_token = decryptSecret(acct.access_token)!
+    acct.refresh_token = decryptSecret(acct.refresh_token)
+  }
+  return acct
 }
 
 export function upsertConnectedAccount(
   db: Database,
   data: ConnectedAccount,
 ): ConnectedAccount {
-  return db.query<ConnectedAccount, [number, string, string, string | null, string | null, string | null, number | null]>(`
+  const acct = db.query<ConnectedAccount, [number, string, string, string | null, string | null, string | null, number | null]>(`
     INSERT INTO connected_accounts (user_id, provider, access_token, refresh_token, account_id, scope, expires_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (user_id, provider) DO UPDATE SET
@@ -118,9 +143,12 @@ export function upsertConnectedAccount(
       expires_at    = excluded.expires_at
     RETURNING *
   `).get(
-    data.user_id, data.provider, data.access_token, data.refresh_token,
+    data.user_id, data.provider, encryptSecret(data.access_token)!, encryptSecret(data.refresh_token),
     data.account_id, data.scope, data.expires_at,
   )!
+  acct.access_token = decryptSecret(acct.access_token)!
+  acct.refresh_token = decryptSecret(acct.refresh_token)
+  return acct
 }
 
 export function deleteConnectedAccount(
@@ -157,6 +185,32 @@ export function createLinkToken(
     [token, user_id, provider, expires_at],
   )
   return token
+}
+
+// One-shot handoff for the GitHub login redirect — see auth_handoffs table.
+const AUTH_HANDOFF_TTL_SECONDS = 60
+
+export function createAuthHandoff(db: Database, github_id: number): string {
+  const token = crypto.randomUUID() + crypto.randomUUID().replaceAll('-', '')
+  const expires_at = Math.floor(Date.now() / 1000) + AUTH_HANDOFF_TTL_SECONDS
+  db.run(
+    'INSERT INTO auth_handoffs (token, github_id, expires_at) VALUES (?, ?, ?)',
+    [token, github_id, expires_at],
+  )
+  return token
+}
+
+// Atomically claim a handoff code: returns github_id if valid+unused+unexpired,
+// otherwise null. Marks the row used so it can't be replayed.
+export function consumeAuthHandoff(db: Database, token: string): number | null {
+  const row = db.query<{ github_id: number; expires_at: number; used_at: number | null }, [string]>(
+    'SELECT github_id, expires_at, used_at FROM auth_handoffs WHERE token = ?'
+  ).get(token)
+  if (!row || row.used_at != null) return null
+  const now = Math.floor(Date.now() / 1000)
+  if (row.expires_at < now) return null
+  db.run('UPDATE auth_handoffs SET used_at = ? WHERE token = ?', [now, token])
+  return row.github_id
 }
 
 // Atomically claim a launch token: returns user_id if valid+unused+unexpired,
