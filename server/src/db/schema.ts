@@ -2,18 +2,6 @@ import type { Database } from 'bun:sqlite'
 import type { User } from '../types'
 import { encryptSecret, decryptSecret } from '../lib/crypto'
 
-export type CloudProvider = 'dropbox' | 'google' | 'onedrive' | 'bitbucket'
-
-export interface ConnectedAccount {
-  user_id: number
-  provider: CloudProvider
-  access_token: string
-  refresh_token: string | null
-  account_id: string | null
-  scope: string | null
-  expires_at: number | null
-}
-
 export function migrate(db: Database): void {
   db.run(`
     CREATE TABLE IF NOT EXISTS users (
@@ -32,34 +20,6 @@ export function migrate(db: Database): void {
   try { db.run(`ALTER TABLE users ADD COLUMN plan TEXT DEFAULT 'free'`) } catch {}
   // Bumped on logout to invalidate every previously-issued JWT for the user.
   try { db.run(`ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0`) } catch {}
-
-  // Cloud provider tokens — one row per (user, provider).
-  db.run(`
-    CREATE TABLE IF NOT EXISTS connected_accounts (
-      user_id        INTEGER NOT NULL,
-      provider       TEXT NOT NULL,
-      access_token   TEXT NOT NULL,
-      refresh_token  TEXT,
-      account_id     TEXT,
-      scope          TEXT,
-      expires_at     INTEGER,
-      PRIMARY KEY (user_id, provider),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    )
-  `)
-
-  // Short-lived one-shot launch tokens consumed by /cloud/:provider/start.
-  // Keeps the session JWT out of the OAuth top-nav URL.
-  db.run(`
-    CREATE TABLE IF NOT EXISTS link_tokens (
-      token       TEXT PRIMARY KEY,
-      user_id     INTEGER NOT NULL,
-      provider    TEXT NOT NULL,
-      expires_at  INTEGER NOT NULL,
-      used_at     INTEGER,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    )
-  `)
 
   // Short-lived one-shot handoff codes for the GitHub login redirect, so the
   // session JWT is never placed in a URL. The frontend exchanges the code for
@@ -120,80 +80,6 @@ export function bumpTokenVersion(db: Database, github_id: number): void {
   db.run('UPDATE users SET token_version = token_version + 1 WHERE github_id = ?', [github_id])
 }
 
-export function getConnectedAccount(
-  db: Database,
-  user_id: number,
-  provider: CloudProvider,
-): ConnectedAccount | null {
-  const acct = db.query<ConnectedAccount, [number, string]>(
-    'SELECT * FROM connected_accounts WHERE user_id = ? AND provider = ?'
-  ).get(user_id, provider)
-  if (acct) {
-    acct.access_token = decryptSecret(acct.access_token)!
-    acct.refresh_token = decryptSecret(acct.refresh_token)
-  }
-  return acct
-}
-
-export function upsertConnectedAccount(
-  db: Database,
-  data: ConnectedAccount,
-): ConnectedAccount {
-  const acct = db.query<ConnectedAccount, [number, string, string, string | null, string | null, string | null, number | null]>(`
-    INSERT INTO connected_accounts (user_id, provider, access_token, refresh_token, account_id, scope, expires_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT (user_id, provider) DO UPDATE SET
-      access_token  = excluded.access_token,
-      refresh_token = COALESCE(excluded.refresh_token, connected_accounts.refresh_token),
-      account_id    = COALESCE(excluded.account_id, connected_accounts.account_id),
-      scope         = excluded.scope,
-      expires_at    = excluded.expires_at
-    RETURNING *
-  `).get(
-    data.user_id, data.provider, encryptSecret(data.access_token)!, encryptSecret(data.refresh_token),
-    data.account_id, data.scope, data.expires_at,
-  )!
-  acct.access_token = decryptSecret(acct.access_token)!
-  acct.refresh_token = decryptSecret(acct.refresh_token)
-  return acct
-}
-
-export function deleteConnectedAccount(
-  db: Database,
-  user_id: number,
-  provider: CloudProvider,
-): void {
-  db.run('DELETE FROM connected_accounts WHERE user_id = ? AND provider = ?', [user_id, provider])
-}
-
-export function listConnectedProviders(
-  db: Database,
-  user_id: number,
-): CloudProvider[] {
-  const rows = db.query<{ provider: CloudProvider }, [number]>(
-    'SELECT provider FROM connected_accounts WHERE user_id = ?'
-  ).all(user_id)
-  return rows.map(r => r.provider)
-}
-
-// 60-second TTL is generous for a click-through but still tight enough that
-// a leaked launch token in browser history is effectively dead on arrival.
-const LINK_TOKEN_TTL_SECONDS = 60
-
-export function createLinkToken(
-  db: Database,
-  user_id: number,
-  provider: CloudProvider,
-): string {
-  const token = crypto.randomUUID() + crypto.randomUUID().replaceAll('-', '')
-  const expires_at = Math.floor(Date.now() / 1000) + LINK_TOKEN_TTL_SECONDS
-  db.run(
-    'INSERT INTO link_tokens (token, user_id, provider, expires_at) VALUES (?, ?, ?, ?)',
-    [token, user_id, provider, expires_at],
-  )
-  return token
-}
-
 // One-shot handoff for the GitHub login redirect — see auth_handoffs table.
 const AUTH_HANDOFF_TTL_SECONDS = 60
 
@@ -218,22 +104,4 @@ export function consumeAuthHandoff(db: Database, token: string): number | null {
   if (row.expires_at < now) return null
   db.run('UPDATE auth_handoffs SET used_at = ? WHERE token = ?', [now, token])
   return row.github_id
-}
-
-// Atomically claim a launch token: returns user_id if valid+unused+unexpired,
-// otherwise null. Marks the row as used so it can't be replayed.
-export function consumeLinkToken(
-  db: Database,
-  token: string,
-  provider: CloudProvider,
-): number | null {
-  const row = db.query<{ user_id: number; expires_at: number; used_at: number | null }, [string, string]>(
-    'SELECT user_id, expires_at, used_at FROM link_tokens WHERE token = ? AND provider = ?'
-  ).get(token, provider)
-  if (!row) return null
-  if (row.used_at != null) return null
-  const now = Math.floor(Date.now() / 1000)
-  if (row.expires_at < now) return null
-  db.run('UPDATE link_tokens SET used_at = ? WHERE token = ?', [now, token])
-  return row.user_id
 }
