@@ -40,7 +40,7 @@ browser automatically — no account needed to start.
 - **Visual table editor** — build GFM tables without the syntax.
 - **Import** — drop in a \`.docx\` and Nota converts it to markdown.
 - **Export** — Markdown, plus PDF / HTML / DOCX / EPUB / RST.
-- **Sync** — push notes to GitHub, or link Drive / OneDrive / Dropbox.
+- **Sync** — push notes to GitHub.
 - **AI template-fill** — bring your own API key (stored in your browser).
 
 ## On mobile / as an app
