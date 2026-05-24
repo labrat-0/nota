@@ -2,20 +2,14 @@
   import { theme } from '$lib/state/theme.svelte';
   import { files } from '$lib/state/files.svelte';
   import { focus } from '$lib/state/focus.svelte';
-  import { auth, type CloudProvider } from '$lib/state/auth.svelte';
+  import { auth } from '$lib/state/auth.svelte';
   import { convertDocxToMarkdown } from '$lib/utils/docx';
   import { exportToFormat, type ExportFormat, ExportError } from '$lib/utils/export';
   import { exportAsPdf, PdfError } from '$lib/utils/pdf';
   import { openFile } from '$lib/utils/fsa';
-  import {
-    uploadFile, CloudError,
-    CLOUD_PROVIDERS, PROVIDER_LABELS, PROVIDER_ICONS,
-  } from '$lib/utils/cloud';
   import AIModal from '$lib/components/AIModal.svelte';
   import TableEditor from '$lib/components/TableEditor.svelte';
   import SettingsModal from '$lib/components/SettingsModal.svelte';
-  import CloudPicker from '$lib/components/CloudPicker.svelte';
-  import ConnectModal from '$lib/components/ConnectModal.svelte';
   import { editorBus } from '$lib/state/editor-bus.svelte';
   import { syncAndReplace, SyncError } from '$lib/utils/sync';
 
@@ -27,7 +21,6 @@
   let showImportMenu = $state(false);
   let showAccountMenu = $state(false);
   let showSettings = $state(false);
-  let showConnect = $state(false);
   let mobileMenuOpen = $state(false);
 
   function closeMobileMenu() { mobileMenuOpen = false; }
@@ -55,12 +48,6 @@
   let importToast = $state<string | null>(null);
   let importToastTimer: ReturnType<typeof setTimeout> | undefined;
 
-  // Cloud import/save state.
-  let importProvider = $state<CloudProvider | null>(null);
-  let busyProvider = $state<CloudProvider | null>(null);
-  let cloudErr = $state<{ provider: CloudProvider; message: string } | null>(null);
-  const isLinked = (p: CloudProvider) => !!auth.user?.connected?.[p];
-
   type SyncState = 'idle' | 'syncing' | 'success' | 'error'
   let syncState = $state<SyncState>('idle')
   let syncError = $state<string | null>(null)
@@ -81,27 +68,6 @@
     const result = await openFile();
     if (!result) return;
     files.addFile({ name: result.name, content: result.content, handle: result.handle, dirty: false });
-  }
-
-  async function saveToCloud(provider: CloudProvider) {
-    const active = files.activeFile;
-    if (!active || busyProvider) return;
-    showExportMenu = false;
-    busyProvider = provider;
-    cloudErr = null;
-    try {
-      const opts: { repo?: string } = {};
-      if (provider === 'bitbucket') {
-        const repo = prompt('Bitbucket repo (workspace/repo):');
-        if (!repo) { busyProvider = null; return; }
-        opts.repo = repo;
-      }
-      await uploadFile(provider, active.name, active.content, opts);
-    } catch (err) {
-      cloudErr = { provider, message: err instanceof CloudError ? err.message : 'Save failed' };
-    } finally {
-      busyProvider = null;
-    }
   }
 
   async function handleSync() {
@@ -249,22 +215,6 @@
         <div class="menu-dropdown" role="menu">
           <button onclick={handleOpenDisk} class="menu-option">From disk…</button>
           <button onclick={() => { fileInput.click(); }} class="menu-option">Import .docx…</button>
-          {#if auth.user}
-            <div class="menu-divider"></div>
-            <span class="menu-heading">From cloud</span>
-            {#each CLOUD_PROVIDERS as p (p)}
-              <button
-                onclick={() => { importProvider = p; showImportMenu = false; }}
-                class="menu-option"
-                disabled={!isLinked(p)}
-                title={isLinked(p) ? `Import from ${PROVIDER_LABELS[p]}` : 'Link this service first'}
-              >
-                {PROVIDER_ICONS[p]} {PROVIDER_LABELS[p]}
-              </button>
-            {/each}
-          {/if}
-          <div class="menu-divider"></div>
-          <button onclick={() => { showConnect = true; showImportMenu = false; }} class="menu-option">+ Connect service…</button>
         </div>
       {/if}
     </div>
@@ -323,20 +273,6 @@
           <button onclick={() => handleExport('docx')} class="menu-option">DOCX (Word)</button>
           <button onclick={() => handleExport('epub')} class="menu-option">EPUB (eBook)</button>
           <button onclick={() => handleExport('rst')} class="menu-option">RST (reStructuredText)</button>
-          {#if auth.user}
-            <div class="menu-divider"></div>
-            <span class="menu-heading">Save to cloud</span>
-            {#each CLOUD_PROVIDERS as p (p)}
-              <button
-                onclick={() => saveToCloud(p)}
-                class="menu-option"
-                disabled={!isLinked(p) || busyProvider === p}
-                title={isLinked(p) ? `Save to ${PROVIDER_LABELS[p]}` : 'Link this service first'}
-              >
-                {PROVIDER_ICONS[p]} {PROVIDER_LABELS[p]}{busyProvider === p ? ' …' : ''}
-              </button>
-            {/each}
-          {/if}
         </div>
       {/if}
     </div>
@@ -411,8 +347,6 @@
               <span class="menu-notice">Repo access needed — <a href={auth.signInUrl} class="sync-reconnect">Reconnect</a></span>
             {/if}
             <div class="menu-divider"></div>
-            <button onclick={() => { showConnect = true; showAccountMenu = false; }} class="menu-option">Connect services…</button>
-            <div class="menu-divider"></div>
             <button onclick={() => { auth.logout(); showAccountMenu = false; }} class="menu-option">Sign Out</button>
           </div>
         {/if}
@@ -479,16 +413,9 @@
       </div>
 
       {#if auth.user}
-        <span class="menu-heading">Sync & cloud</span>
+        <span class="menu-heading">Sync</span>
         <div class="sheet-grid">
           <button class="sheet-btn" onclick={() => runMobile(handleSync)}>⎇ Sync GitHub</button>
-          {#each CLOUD_PROVIDERS as p (p)}
-            {#if isLinked(p)}
-              <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => saveToCloud(p))}>↑ {PROVIDER_LABELS[p]}</button>
-              <button class="sheet-btn" onclick={() => runMobile(() => importProvider = p)}>↓ {PROVIDER_LABELS[p]}</button>
-            {/if}
-          {/each}
-          <button class="sheet-btn" onclick={() => runMobile(() => showConnect = true)}>Connect services…</button>
         </div>
       {/if}
 
@@ -532,21 +459,6 @@
 
 {#if showTableEditor}
   <TableEditor onClose={() => showTableEditor = false} />
-{/if}
-
-{#if importProvider}
-  <CloudPicker provider={importProvider} onClose={() => importProvider = null} />
-{/if}
-
-{#if showConnect}
-  <ConnectModal onClose={() => showConnect = false} />
-{/if}
-
-{#if cloudErr}
-  <div class="import-toast" role="status">
-    <span>{PROVIDER_LABELS[cloudErr.provider]}: {cloudErr.message}</span>
-    <button class="toast-dismiss" onclick={() => cloudErr = null} aria-label="Dismiss">✕</button>
-  </div>
 {/if}
 
 <style>

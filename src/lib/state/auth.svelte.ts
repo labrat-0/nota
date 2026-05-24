@@ -3,8 +3,6 @@ import { loadString, saveString, removeKey } from '$lib/utils/storage'
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000'
 const TOKEN_KEY = 'nota-jwt'
 
-export type CloudProvider = 'dropbox' | 'google' | 'onedrive' | 'bitbucket'
-
 interface AuthUser {
   id: number
   github_id: number
@@ -12,7 +10,6 @@ interface AuthUser {
   avatar_url: string | null
   has_repo_scope: boolean
   plan: 'free' | 'pro'
-  connected: Record<CloudProvider, boolean>
 }
 
 const _auth = $state<{ user: AuthUser | null; loading: boolean; error: string | null }>({
@@ -86,12 +83,6 @@ export const auth = {
         _auth.user = {
           ...user,
           plan: user.plan ?? 'free',
-          connected: {
-            dropbox: !!user.connected?.dropbox,
-            google: !!user.connected?.google,
-            onedrive: !!user.connected?.onedrive,
-            bitbucket: !!user.connected?.bitbucket,
-          },
         } as AuthUser
       } else if (res.status === 401) {
         this.logout()
