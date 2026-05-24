@@ -7,7 +7,6 @@ import { authRoutes } from './routes/auth'
 import { meRoutes } from './routes/me'
 import { syncRoutes } from './routes/sync'
 import { exportRoutes } from './routes/export'
-import { cloudRoutes } from './routes/cloud'
 
 export function createApp(db: Database): Hono<{ Variables: AppVariables }> {
   const FRONTEND_URL = process.env.FRONTEND_URL ?? 'http://localhost:5173'
@@ -37,7 +36,6 @@ export function createApp(db: Database): Hono<{ Variables: AppVariables }> {
   app.route('/me', meRoutes())
   app.route('/sync', syncRoutes())
   app.route('/export', exportRoutes())
-  app.route('/cloud', cloudRoutes({ FRONTEND_URL, API_URL }))
 
   return app
 }
