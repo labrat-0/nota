@@ -1,4 +1,4 @@
-export type TemplateCategory = 'writing' | 'ai' | 'github' | 'dev';
+export type TemplateCategory = 'writing' | 'ai' | 'github' | 'dev' | 'ship' | 'prompts';
 
 export interface Template {
   id: string;
@@ -16,6 +16,8 @@ export interface CategoryDef {
 
 export const CATEGORIES: CategoryDef[] = [
   { id: 'writing', label: 'Writing', icon: '✍️' },
+  { id: 'ship',    label: 'Ship', icon: '🚀' },
+  { id: 'prompts', label: 'Prompts', icon: '⚡' },
   { id: 'ai',      label: 'AI / Claude', icon: '🤖' },
   { id: 'github',  label: 'GitHub', icon: '🐙' },
   { id: 'dev',     label: 'Dev', icon: '⚙️' },
@@ -1422,6 +1424,731 @@ What action restored service? Was it a fix, a rollback, or a workaround?
 ## Lessons Learned
 
 [The durable takeaway. What does the team now know that it didn't before? This is blameless — focus on systems, not people.]
+`,
+  },
+
+  // ─── Ship · Launch & GTM ───────────────────────────────────
+  {
+    id: 'ph-launch',
+    name: 'Product Hunt Launch Kit',
+    category: 'ship',
+    icon: '🐱',
+    content: `# Product Hunt Launch Kit — [Product Name]
+
+## Tagline (60 chars max)
+[Verb-first, benefit-led. e.g. "Ship your SaaS MVP in a weekend"]
+
+## Topics / tags
+[3–4 PH topics: e.g. Developer Tools, Productivity, SaaS]
+
+## Gallery checklist
+- [ ] Thumbnail (240×240, logo on solid bg)
+- [ ] First gallery image = clearest value shot
+- [ ] 3–5 images: hero, key feature, before/after, social proof
+- [ ] 30–60s demo GIF or video
+- [ ] All images 1270×760
+
+## First comment (maker)
+Hey hunters 👋
+
+I built [Product] because [personal pain / origin story in one line].
+
+**What it does:** [one sentence].
+
+**Who it's for:** [audience].
+
+**What's different:** [the one wedge].
+
+Today's launch includes [headline feature]. I'm here all day — ask me anything, and I'd love your honest feedback.
+
+[Special launch offer, if any.]
+
+## Reply templates
+- **"How is this different from X?"** → [crisp differentiation]
+- **"Pricing?"** → [tiers in one line + link]
+- **"Is there a free plan?"** → [yes/no + what's included]
+
+## Launch-day promo plan
+- [ ] Email list: "we're live on PH" with direct link
+- [ ] X/Twitter thread + pinned
+- [ ] Relevant subreddits / communities (value-first, not spammy)
+- [ ] DM 10 supporters before 9am PT
+`,
+  },
+  {
+    id: 'launch-checklist',
+    name: 'Launch Day Checklist',
+    category: 'ship',
+    icon: '✅',
+    content: `# Launch Day Checklist — [Product]
+
+**Launch date:** [YYYY-MM-DD]  ·  **Channel(s):** [PH / HN / Reddit / X]
+
+## T-7 days
+- [ ] Landing page live + analytics installed
+- [ ] Payment/checkout tested end-to-end
+- [ ] Demo video / GIF recorded
+- [ ] Waitlist / email list warmed up
+- [ ] Draft all launch copy (PH, HN, X, email)
+
+## T-1 day
+- [ ] Schedule PH for 12:01am PT
+- [ ] Queue X thread
+- [ ] DM/email supporters with the direct link
+- [ ] Final QA on mobile + slow connection
+
+## Launch day
+- [ ] Post goes live — verify links
+- [ ] Maker first comment posted
+- [ ] Share to X, LinkedIn, relevant communities
+- [ ] Reply to every comment within 30 min
+- [ ] Monitor error logs + uptime
+
+## Channel copy
+### Hacker News (Show HN)
+\\\`Show HN: [Product] – [what it does in 6 words]\\\`
+
+[2–3 sentence body: what, why you built it, what feedback you want.]
+
+### Reddit (value-first)
+[Lead with the problem and what you learned; mention the product as the solution, not the headline.]
+
+### X / Twitter
+[Hook line] 🧵
+[Problem → solution → demo → CTA across 4–6 posts]
+
+## T+1 to T+7
+- [ ] Thank-you post + metrics recap
+- [ ] Follow up with signups (onboarding email)
+- [ ] Write a "what I learned launching" post
+`,
+  },
+  {
+    id: 'build-in-public',
+    name: 'Build-in-Public Update',
+    category: 'ship',
+    icon: '📣',
+    content: `# Build-in-Public Update — Week [N]
+
+## TL;DR
+[One line: the headline of the week.]
+
+## Metrics
+| Metric | Last week | This week | Δ |
+| ------ | --------- | --------- | --- |
+| MRR | $[x] | $[y] | [+/-] |
+| Signups | [x] | [y] | [+/-] |
+| Active users | [x] | [y] | [+/-] |
+| Churn | [x]% | [y]% | [+/-] |
+
+## Shipped
+- [Feature / fix]
+- [Feature / fix]
+
+## Learned
+- [Insight — what surprised you, what data told you.]
+
+## Next week
+- [ ] [Top priority]
+- [ ] [Second priority]
+
+## Ask
+[What you need from your audience: feedback, intros, beta testers.]
+`,
+  },
+  {
+    id: 'waitlist',
+    name: 'Waitlist / Pre-launch Page',
+    category: 'ship',
+    icon: '⏳',
+    content: `# [Product] — [One-line promise]
+
+> [Sub-headline: who it's for + the outcome they get.]
+
+**[ Join the waitlist → ]**
+
+---
+
+## The problem
+[Describe the painful status quo in 2–3 sentences. Make the reader nod.]
+
+## What we're building
+[The solution in plain language. Focus on outcome, not features.]
+
+## Why now
+[The shift — tech, market, or behavior — that makes this the right moment.]
+
+## What you get for joining early
+- [ ] Early access before public launch
+- [ ] Founding-member pricing locked in
+- [ ] Direct line to shape the roadmap
+
+---
+
+**Be first in line.**  [ Enter your email → ]
+
+*No spam. One launch email + occasional progress notes.*
+`,
+  },
+
+  // ─── Ship · Marketing & site copy ──────────────────────────
+  {
+    id: 'landing-copy',
+    name: 'Landing Page Copy',
+    category: 'ship',
+    icon: '🪧',
+    content: `# Landing Page Copy — [Product]
+
+## Hero
+**Headline:** [Outcome-driven, 6–10 words. The promise.]
+**Sub-headline:** [Who it's for + how it works, one sentence.]
+**Primary CTA:** [Start free / Get early access]
+**Secondary CTA:** [See how it works / Watch demo]
+
+## Social proof bar
+[Logos / "Trusted by 1,200+ builders" / star rating]
+
+## Problem → Agitation
+[Name the pain. Make it vivid. What does it cost them today?]
+
+## Solution
+[How the product removes the pain. 3 short paragraphs max.]
+
+## Features (benefit-first)
+| Feature | What it means for you |
+| ------- | --------------------- |
+| [Feature] | [Benefit / outcome] |
+| [Feature] | [Benefit / outcome] |
+| [Feature] | [Benefit / outcome] |
+
+## How it works
+1. [Step — sign up / connect]
+2. [Step — the core action]
+3. [Step — the payoff]
+
+## Pricing teaser
+[One line + link to pricing. Anchor on value.]
+
+## FAQ
+**Is there a free plan?** [Answer.]
+**How is this different from [alt]?** [Answer.]
+**Can I cancel anytime?** [Answer.]
+
+## Final CTA
+**[Headline restating the promise]**
+[ Start now → ]
+`,
+  },
+  {
+    id: 'pricing-tiers',
+    name: 'Pricing Tiers',
+    category: 'ship',
+    icon: '💳',
+    content: `# Pricing — [Product]
+
+> [One-line value anchor: "Pay for outcomes, not seats."]
+
+| | Free | Pro | Team |
+| ----- | ---- | --- | ---- |
+| **Price** | $0 | $[x]/mo | $[y]/mo |
+| **Best for** | Trying it out | Solo builders | Small teams |
+| [Core feature] | ✓ | ✓ | ✓ |
+| [Limit, e.g. projects] | 1 | Unlimited | Unlimited |
+| [Pro feature] | — | ✓ | ✓ |
+| [Team feature] | — | — | ✓ |
+| Support | Community | Email | Priority |
+
+## FAQ
+**Can I change plans later?** Yes — upgrade or downgrade anytime, prorated.
+**Do you offer annual billing?** [Yes — 2 months free / No.]
+**Is there a money-back guarantee?** [14-day, no questions asked.]
+
+## CTA
+**[Start free — no card required]**
+`,
+  },
+  {
+    id: 'cold-outreach',
+    name: 'Cold Outreach Scripts',
+    category: 'ship',
+    icon: '✉️',
+    content: `# Cold Outreach Scripts — [Product]
+
+> Rule: lead with their problem, not your product. One ask per message.
+
+## Cold email (short)
+**Subject:** [specific outcome / question — under 6 words]
+
+Hi [Name],
+
+[One line showing you did your homework — their context.]
+
+[One line: the problem you suspect they have.]
+
+I built [Product] that [outcome in plain terms]. Worth a quick look?
+
+[Single clear CTA — a link or a yes/no question.]
+
+[Your name]
+
+## Follow-up (3 days later)
+Hi [Name] — floating this back up. [One new angle or proof point.] Happy to send a 60-second demo if useful.
+
+## Cold DM (X / LinkedIn)
+Hey [Name] — saw [specific thing]. I'm building [Product] for [audience]. Mind if I share a quick demo? No pitch, just want your read on it.
+
+## Warm intro request
+Hi [Mutual] — would you be open to introing me to [Name] at [Company]? I'm building [Product] and think [Name] would have sharp feedback. Blurb below you can forward:
+
+> [2-sentence forwardable blurb.]
+`,
+  },
+  {
+    id: 'seo-post',
+    name: 'SEO Blog Post Scaffold',
+    category: 'ship',
+    icon: '🔍',
+    content: `# [Primary Keyword]: [Compelling Title]
+
+> **Target keyword:** [keyword]
+> **Search intent:** [informational / commercial / transactional]
+> **Meta description (≤155 chars):** [benefit + keyword]
+> **Slug:** /[keyword-slug]
+
+## Introduction
+[Hook + state the question. Promise the answer. Include keyword naturally in first 100 words.]
+
+## [H2 — answer the main question directly]
+[Concise answer up top for featured-snippet capture.]
+
+## [H2 — supporting section]
+[Detail, examples, data.]
+
+### [H3 — sub-point]
+[Detail.]
+
+## [H2 — practical / how-to]
+1. [Step]
+2. [Step]
+3. [Step]
+
+## [H2 — comparison or common mistakes]
+| Option | Pros | Cons |
+| ------ | ---- | ---- |
+| [A] | [..] | [..] |
+| [B] | [..] | [..] |
+
+## FAQ
+**[Question with long-tail keyword]?** [Answer.]
+**[Question]?** [Answer.]
+
+## Conclusion
+[Recap + soft CTA to the product.]
+
+---
+*Internal links: [related post 1], [related post 2]. CTA: [link].*
+`,
+  },
+
+  // ─── Ship · Product & planning ─────────────────────────────
+  {
+    id: 'prd',
+    name: 'PRD One-Pager',
+    category: 'ship',
+    icon: '📄',
+    content: `# PRD — [Feature / Product Name]
+
+**Author:** [name]  ·  **Date:** [YYYY-MM-DD]  ·  **Status:** Draft
+
+## Problem
+[What problem are we solving, for whom? Why does it matter now?]
+
+## Goal & success metrics
+- **Goal:** [the outcome we want]
+- **Metrics:** [how we'll know — e.g. activation +10%, churn -2%]
+
+## Users
+[Primary persona + their job-to-be-done.]
+
+## Solution
+[The proposed approach in plain language. Link to designs if any.]
+
+## Scope
+**In:**
+- [Capability]
+- [Capability]
+
+**Out (non-goals):**
+- [Explicitly not doing this]
+- [Not now]
+
+## Requirements
+| # | Requirement | Priority |
+| - | ----------- | -------- |
+| 1 | [..] | Must |
+| 2 | [..] | Should |
+| 3 | [..] | Could |
+
+## Risks & open questions
+- [Risk / unknown]
+- [Dependency]
+
+## Milestones
+- [ ] [Milestone — date]
+- [ ] [Milestone — date]
+`,
+  },
+  {
+    id: 'lean-canvas',
+    name: 'Lean Canvas',
+    category: 'ship',
+    icon: '🧭',
+    content: `# Lean Canvas — [Product]
+
+**Date:** [YYYY-MM-DD]
+
+| Block | Notes |
+| ----- | ----- |
+| **Problem** | [Top 1–3 problems] |
+| **Customer segments** | [Target users + early adopters] |
+| **Unique value prop** | [Single clear, compelling message] |
+| **Solution** | [Top 3 features] |
+| **Channels** | [Path to customers] |
+| **Revenue streams** | [Pricing model + revenue] |
+| **Cost structure** | [Key costs] |
+| **Key metrics** | [The numbers that matter] |
+| **Unfair advantage** | [Can't be easily copied or bought] |
+
+## Riskiest assumption
+[The one belief that, if wrong, sinks the whole thing.]
+
+## Next experiment
+[Cheapest test to validate or kill the riskiest assumption.]
+`,
+  },
+  {
+    id: 'roadmap',
+    name: 'Public Roadmap',
+    category: 'ship',
+    icon: '🗺️',
+    content: `# [Product] Roadmap
+
+> Last updated: [YYYY-MM-DD]. This is a direction, not a guarantee.
+
+## 🔨 Now (shipping)
+- [ ] [Item — the thing in active build]
+- [ ] [Item]
+
+## ⏭️ Next (this quarter)
+- [ ] [Item]
+- [ ] [Item]
+
+## 🔭 Later (exploring)
+- [ ] [Item]
+- [ ] [Item]
+
+## ✅ Recently shipped
+- [x] [Item] — [date]
+- [x] [Item] — [date]
+
+## 💡 Under consideration
+[Ideas we're weighing. Vote / reply to influence priority: [link].]
+`,
+  },
+  {
+    id: 'interview-script',
+    name: 'Customer Interview Script',
+    category: 'ship',
+    icon: '🎙️',
+    content: `# Customer Interview — [Segment]
+
+**Goal:** Understand the problem, not pitch the product. Listen 80%, talk 20%.
+
+## Warm-up
+- Tell me about your role and a typical day.
+- Walk me through how you currently handle [problem area].
+
+## The problem (past behavior, not hypotheticals)
+- When was the last time you ran into [problem]? What happened?
+- What did you do to solve it? What tools did you try?
+- What was frustrating about that?
+- How much time / money does this cost you?
+
+## Severity
+- On a scale of 1–10, how painful is this? Why that number?
+- What have you done to fix it — searched, paid, built something?
+
+## Solution (only at the end)
+- If something could [outcome], what would that need to do for you?
+- [Show concept] — what's your honest first reaction?
+
+## Wrap
+- Who else struggles with this that I should talk to?
+- Can I follow up when there's something to try?
+
+## Notes
+> Capture exact quotes. Watch for emotion and workarounds — those signal real pain.
+`,
+  },
+  {
+    id: 'mvp-scope',
+    name: 'MVP Scope Cut',
+    category: 'ship',
+    icon: '🔪',
+    content: `# MVP Scope — [Product]
+
+**One-sentence MVP:** [The smallest thing that delivers the core outcome.]
+
+## The core loop
+[The single user journey the MVP must nail, start to finish.]
+
+## Scope cut
+| Feature | Decision | Why |
+| ------- | -------- | --- |
+| [Feature] | **Must** | [Core to the loop] |
+| [Feature] | **Must** | [..] |
+| [Feature] | Should | [Adds value, not blocking] |
+| [Feature] | **Won't (v1)** | [Cut — distraction / later] |
+| [Feature] | **Won't (v1)** | [..] |
+
+## Definition of done
+- [ ] Core loop works end-to-end
+- [ ] One way to pay (if paid)
+- [ ] Basic analytics on the activation event
+- [ ] Deployable + monitored
+
+## Explicitly NOT in v1
+[List the tempting features you are refusing to build yet. Protect the timeline.]
+`,
+  },
+
+  // ─── Prompts · Copy-paste AI prompt library ────────────────
+  {
+    id: 'prompt-landing-copy',
+    name: 'Prompt — Landing Copywriter',
+    category: 'prompts',
+    icon: '🪄',
+    content: `# Prompt — Landing Page Copywriter
+
+**How to use:** Fill the {{placeholders}}, paste into your LLM. Ask for 3 variants.
+
+\\\`\\\`\\\`
+You are a senior SaaS conversion copywriter.
+
+Product: {{product name + one-line description}}
+Audience: {{who it's for}}
+Core outcome: {{the transformation the user gets}}
+Tone: {{e.g. confident, friendly, no hype}}
+Key differentiator: {{the one wedge vs competitors}}
+
+Write landing page copy with these sections:
+1. Hero headline (6–10 words, outcome-led) + sub-headline
+2. 3 benefit-first feature bullets
+3. A problem→solution paragraph
+4. 3 FAQ entries that handle the top objections
+5. A final CTA line
+
+Constraints: concrete over clever, no buzzwords, active voice.
+Give me 3 distinct headline options before the full copy.
+\\\`\\\`\\\`
+`,
+  },
+  {
+    id: 'prompt-cold-email',
+    name: 'Prompt — Cold Email Writer',
+    category: 'prompts',
+    icon: '📧',
+    content: `# Prompt — Cold Email Writer
+
+**How to use:** Fill placeholders, paste into your LLM.
+
+\\\`\\\`\\\`
+You are an expert at writing short, high-reply cold emails (B2B).
+
+Sender: {{your name + what you do}}
+Product: {{product + outcome}}
+Recipient: {{role, company, anything specific you know about them}}
+Goal of email: {{book a call / get a reply / start a trial}}
+
+Write a cold email under 90 words that:
+- Opens with a personalized, non-generic first line
+- Names the recipient's likely problem
+- States the outcome (not features) in one line
+- Ends with ONE low-friction ask
+
+Then write a 2-line follow-up for 3 days later with a fresh angle.
+No flattery, no "I hope this finds you well", no jargon.
+\\\`\\\`\\\`
+`,
+  },
+  {
+    id: 'prompt-seo-post',
+    name: 'Prompt — SEO Blog Generator',
+    category: 'prompts',
+    icon: '📈',
+    content: `# Prompt — SEO Blog Post Generator
+
+**How to use:** Fill placeholders. Run the outline step first, then the draft.
+
+\\\`\\\`\\\`
+You are an SEO content strategist and writer.
+
+Target keyword: {{keyword}}
+Search intent: {{informational / commercial / transactional}}
+Audience: {{who}}
+Product to softly promote: {{product + link context}}
+
+Step 1 — Output:
+- An H1 title with the keyword (compelling, not clickbait)
+- Meta description (≤155 chars)
+- A featured-snippet answer (40–55 words)
+- An H2/H3 outline covering the topic + a comparison table idea + 4 FAQ questions
+
+Wait for my "go" before writing the full draft.
+
+Step 2 (on "go") — Write the full post:
+- Keyword in first 100 words, used naturally (no stuffing)
+- Skimmable: short paragraphs, lists, one table
+- One soft CTA to the product at the end
+\\\`\\\`\\\`
+`,
+  },
+  {
+    id: 'prompt-code-review',
+    name: 'Prompt — Code Review',
+    category: 'prompts',
+    icon: '🔬',
+    content: `# Prompt — Code Review
+
+**How to use:** Paste your diff or file after the prompt.
+
+\\\`\\\`\\\`
+You are a meticulous senior engineer doing a focused code review.
+
+Review the code below for, in priority order:
+1. Correctness bugs and edge cases
+2. Security issues (injection, authz, secrets, unsafe input)
+3. Race conditions / error handling gaps
+4. Readability and naming
+
+Rules:
+- One finding per line, format: \\\`severity: problem — suggested fix\\\`
+- Severities: 🔴 critical, 🟠 major, 🟡 minor
+- No praise, no style nits unless they change meaning
+- If you're unsure, say so and explain the risk
+
+Code:
+{{paste diff or file here}}
+\\\`\\\`\\\`
+`,
+  },
+  {
+    id: 'prompt-debug',
+    name: 'Prompt — Bug Repro & Debug',
+    category: 'prompts',
+    icon: '🐛',
+    content: `# Prompt — Bug Repro & Debug
+
+**How to use:** Fill in what you know; paste logs/code at the end.
+
+\\\`\\\`\\\`
+You are a systematic debugger. Do not guess at fixes.
+
+Symptom: {{what's happening}}
+Expected: {{what should happen}}
+Environment: {{language, framework, versions, OS}}
+What I've tried: {{steps already taken}}
+
+Process:
+1. Restate the bug in one line.
+2. List the 3 most likely root causes, ranked, with reasoning.
+3. For the top cause, give the smallest experiment to confirm or rule it out.
+4. Only after confirming, propose a minimal fix + a test that reproduces the bug first.
+
+Relevant logs / code:
+{{paste here}}
+\\\`\\\`\\\`
+`,
+  },
+  {
+    id: 'prompt-persona',
+    name: 'Prompt — User Persona Generator',
+    category: 'prompts',
+    icon: '🧑‍🤝‍🧑',
+    content: `# Prompt — User Persona Generator
+
+**How to use:** Fill placeholders, paste into your LLM.
+
+\\\`\\\`\\\`
+You are a product researcher.
+
+Product: {{product + outcome}}
+What I know about users: {{any data, signups, interviews, guesses}}
+
+Generate 3 distinct user personas. For each:
+- Name + one-line archetype
+- Job-to-be-done (the progress they're trying to make)
+- Top 3 pains with the status quo
+- Where they hang out / how they'd discover us
+- The objection most likely to stop them buying
+- A one-line message that would resonate
+
+End with: which persona to target first for an MVP, and why.
+\\\`\\\`\\\`
+`,
+  },
+  {
+    id: 'prompt-competitor',
+    name: 'Prompt — Competitor Analysis',
+    category: 'prompts',
+    icon: '⚔️',
+    content: `# Prompt — Competitor Analysis
+
+**How to use:** List competitors in the placeholder; paste into your LLM.
+
+\\\`\\\`\\\`
+You are a market analyst for a scrappy indie SaaS.
+
+My product: {{product + target user}}
+Competitors: {{names / urls}}
+
+Produce:
+1. A comparison table: competitor | positioning | pricing | strength | weakness
+2. The gap in the market they're all missing
+3. A wedge I (a small solo builder) could win on
+4. 3 messaging angles that differentiate without claiming feature parity
+5. Pricing recommendation given the landscape
+
+Be honest about where competitors are genuinely better.
+\\\`\\\`\\\`
+`,
+  },
+  {
+    id: 'prompt-prd',
+    name: 'Prompt — PRD from an Idea',
+    category: 'prompts',
+    icon: '🧩',
+    content: `# Prompt — PRD from a Rough Idea
+
+**How to use:** Describe the idea in the placeholder; paste into your LLM.
+
+\\\`\\\`\\\`
+You are a pragmatic product manager who ruthlessly cuts scope.
+
+Rough idea: {{describe the feature or product idea}}
+Target user: {{who}}
+Constraint: {{solo builder / small team / timeline}}
+
+Write a one-page PRD with:
+- Problem statement (who + pain + why now)
+- Goal + 1–2 measurable success metrics
+- Proposed solution (plain language)
+- Scope: Must / Should / Won't-do-in-v1 (be aggressive on Won't)
+- Top 2 risks or open questions
+- A 3-milestone path to a shippable MVP
+
+Then challenge me: name the single riskiest assumption and the cheapest test for it.
+\\\`\\\`\\\`
 `,
   },
 ];

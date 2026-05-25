@@ -111,4 +111,14 @@
   .prose :global(a) { color: var(--accent); }
   .prose :global(hr) { border: none; border-top: 1px solid var(--border); margin: 1rem 0; }
   .prose :global(img) { max-width: 100%; height: auto; border-radius: 4px; }
+
+  /* GFM tables */
+  .prose :global(table) { border-collapse: collapse; width: auto; max-width: 100%; margin-bottom: 0.75rem; font-family: system-ui, sans-serif; font-size: 0.82rem; display: block; overflow-x: auto; }
+  .prose :global(th), .prose :global(td) { border: 1px solid var(--border); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
+  .prose :global(th) { background: var(--bg-subtle); font-weight: 600; }
+  .prose :global(tbody tr:nth-child(even) td) { background: var(--bg-subtle); }
+
+  /* GFM task lists */
+  .prose :global(li:has(> input[type="checkbox"])) { list-style: none; margin-left: -1.1rem; }
+  .prose :global(li > input[type="checkbox"]) { margin-right: 0.4rem; vertical-align: middle; }
 </style>
