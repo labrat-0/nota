@@ -15,6 +15,7 @@
   let renamingFolderId: string | null = $state(null);
   let folderRenameValue = $state('');
   let colorPickerFor = $state<string | null>(null);
+  let menu = $state<{ id: string; name: string; x: number; y: number } | null>(null);
   let draggedId: string | null = $state(null);
   let draggedFolderId: string | null = $state(null); // set while reordering a folder
   let dragOverTarget = $state<string | null>(null); // folder id, or '__unfiled__'
@@ -48,6 +49,20 @@
     const id = files.newFolder();
     startFolderRename(id, 'New Folder');
   }
+
+  // Create a new document inside a folder and make sure the folder is open so
+  // the file is visible.
+  function newFileInFolder(folderId: string, folderName: string) {
+    const id = files.newFile(folderId);
+    if (!folderUi.isExpanded(folderName)) folderUi.toggle(folderName);
+    startRename(id, 'untitled.md');
+  }
+
+  function openMenu(e: MouseEvent, id: string, name: string) {
+    e.preventDefault();
+    menu = { id, name, x: e.clientX, y: e.clientY };
+  }
+  function closeMenu() { menu = null; }
 
   function removeFolder(id: string, name: string) {
     if (!confirm(`Delete folder "${name}"? Files inside move to Unfiled.`)) return;
@@ -205,6 +220,7 @@
                   ondragstart={(e) => onFolderDragStart(e, folder.id)}
                   ondragend={onDragEnd}
                   class:dragging={draggedFolderId === folder.id}
+                  oncontextmenu={(e) => openMenu(e, folder.id, folder.name)}
                   role="listitem"
                 >
                   <button
@@ -218,6 +234,12 @@
                     <span class="folder-name" style={folder.color ? `color:${folder.color}` : ''}>{folder.name}</span>
                     <span class="folder-count">{children.length}</span>
                   </button>
+                  <button
+                    class="folder-action new-in-folder"
+                    onclick={() => newFileInFolder(folder.id, folder.name)}
+                    title="New document in {folder.name}"
+                    aria-label="New document in {folder.name}"
+                  >＋</button>
                   <button
                     class="folder-action"
                     onclick={() => colorPickerFor = colorPickerFor === folder.id ? null : folder.id}
@@ -320,7 +342,21 @@
       <em>created with ☕ by <a href="https://ratlabs.tech" target="_blank" rel="noopener noreferrer">labrat mick</a></em>
     </div>
   </div>
+
+  {#if menu}
+    <!-- Click-away backdrop + the folder context menu. -->
+    <button class="menu-backdrop" onclick={closeMenu} oncontextmenu={(e) => { e.preventDefault(); closeMenu(); }} aria-label="Close menu"></button>
+    <div class="ctx-menu" style="left:{menu.x}px; top:{menu.y}px" role="menu">
+      <button role="menuitem" onclick={() => { const m = menu!; closeMenu(); startFolderRename(m.id, m.name); }}>✏️ Rename</button>
+      <button role="menuitem" onclick={() => { const m = menu!; closeMenu(); newFileInFolder(m.id, m.name); }}>＋ New document</button>
+      <button role="menuitem" onclick={() => { colorPickerFor = menu!.id; closeMenu(); }}>🎨 Icon & color</button>
+      <div class="ctx-sep"></div>
+      <button role="menuitem" class="ctx-danger" onclick={() => { const m = menu!; closeMenu(); removeFolder(m.id, m.name); }}>🗑 Delete folder</button>
+    </div>
+  {/if}
 </div>
+
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape') closeMenu(); }} />
 
 <style>
   .sidebar {
@@ -370,6 +406,35 @@
     display: inline-flex; align-items: center; opacity: 0.5;
   }
   .folder-header:hover .folder-action { opacity: 1; }
+  .new-in-folder {
+    font-size: 0.9rem; line-height: 1; color: var(--text-muted);
+    opacity: 0; padding: 0 0.2rem;
+  }
+  .folder-header:hover .new-in-folder { opacity: 0.6; }
+  .new-in-folder:hover { opacity: 1 !important; color: var(--accent); }
+
+  .menu-backdrop {
+    position: fixed; inset: 0; z-index: 40;
+    background: none; border: none; padding: 0; cursor: default;
+  }
+  .ctx-menu {
+    position: fixed; z-index: 41; min-width: 11rem;
+    background: var(--bg-surface); border: 1px solid var(--border);
+    border-radius: 7px; padding: 0.3rem;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.25);
+    display: flex; flex-direction: column;
+  }
+  .ctx-menu button {
+    display: flex; align-items: center; gap: 0.5rem;
+    width: 100%; text-align: left;
+    padding: 0.4rem 0.55rem; border: none; border-radius: 4px;
+    background: none; cursor: pointer;
+    color: var(--text); font-size: 0.76rem;
+  }
+  .ctx-menu button:hover { background: var(--accent-bg); color: var(--accent); }
+  .ctx-menu .ctx-danger { color: #ff5555; }
+  .ctx-menu .ctx-danger:hover { background: rgba(255,85,85,0.12); color: #ff5555; }
+  .ctx-sep { height: 1px; margin: 0.25rem 0.2rem; background: var(--border-subtle); }
   .color-dot {
     width: 0.7rem; height: 0.7rem; border-radius: 50%;
     border: 1px solid var(--border); display: inline-block;
