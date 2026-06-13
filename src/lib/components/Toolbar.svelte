@@ -472,6 +472,10 @@
     background: var(--bg-subtle);
     flex-shrink: 0;
   }
+  /* Hairline with a faint accent underglow — desktop only. */
+  @media (min-width: 641px) {
+    .toolbar { box-shadow: 0 1px 14px -8px var(--accent-line); }
+  }
 
   /* Desktop layout fills the bar; mobile bar is hidden until the breakpoint. */
   .tb-desktop {
@@ -496,11 +500,16 @@
   .logo {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
-    font-size: 0.95rem;
-    font-weight: 800;
-    letter-spacing: -0.04em;
+    gap: 0.4rem;
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
     color: var(--text);
+  }
+  /* Cyan wordmark with a soft glow — desktop only. */
+  @media (min-width: 641px) {
+    .logo { color: var(--accent); text-shadow: 0 0 14px var(--accent-line); }
   }
 
   .logo-img {
@@ -539,6 +548,7 @@
     background: var(--accent-bg);
     border-color: var(--accent);
     color: var(--accent);
+    box-shadow: var(--accent-glow);
   }
 
   .btn-secondary:disabled {
@@ -565,6 +575,7 @@
     background: var(--accent-bg);
     border-color: var(--accent);
     color: var(--accent);
+    box-shadow: var(--accent-glow);
   }
 
   .focus-btn svg {
