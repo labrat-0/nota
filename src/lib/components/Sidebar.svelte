@@ -511,6 +511,7 @@
   .file-item.active {
     background: var(--accent-bg); color: var(--accent);
     border-left: 2px solid var(--accent);
+    box-shadow: var(--accent-glow);
   }
   .file-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dirty-dot { color: var(--accent); font-weight: bold; }
@@ -564,7 +565,7 @@
     background: var(--accent-bg); border-color: var(--accent); color: var(--accent);
   }
   .foot-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .foot-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .foot-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); box-shadow: var(--accent-glow); }
   .foot-btn.primary:hover:not(:disabled) { opacity: 0.9; color: var(--accent-fg); }
   .foot-btn.danger { color: #ff5555; }
   .foot-btn.danger:hover:not(:disabled) {
