@@ -16,6 +16,7 @@
   let folderRenameValue = $state('');
   let colorPickerFor = $state<string | null>(null);
   let draggedId: string | null = $state(null);
+  let draggedFolderId: string | null = $state(null); // set while reordering a folder
   let dragOverTarget = $state<string | null>(null); // folder id, or '__unfiled__'
   let deleteError: string | null = $state(null);
   let deletingId: string | null = $state(null);
@@ -66,10 +67,34 @@
   }
 
   function onDragStart(id: string) { draggedId = id; }
-  function onDragEnd() { draggedId = null; dragOverTarget = null; }
+  function onDragEnd() { draggedId = null; draggedFolderId = null; dragOverTarget = null; }
+
+  function onFolderDragStart(e: DragEvent, id: string) {
+    draggedFolderId = id;
+    // Don't let a folder drag also register as a file drag.
+    e.stopPropagation();
+  }
+
+  // Move the dragged folder to sit before the drop-target folder.
+  function reorderFolderBefore(targetId: string) {
+    if (!draggedFolderId || draggedFolderId === targetId) return;
+    const ids = files.orderedFolders.map(f => f.id);
+    const from = ids.indexOf(draggedFolderId);
+    if (from !== -1) ids.splice(from, 1);
+    const to = ids.indexOf(targetId);
+    ids.splice(to === -1 ? ids.length : to, 0, draggedFolderId);
+    files.reorderFolders(ids);
+  }
+
   function onDrop(folderId: string | null) {
-    if (draggedId) files.moveToFolder(draggedId, folderId);
+    if (draggedFolderId) {
+      // Reordering: only meaningful when dropped on another folder.
+      if (folderId) reorderFolderBefore(folderId);
+    } else if (draggedId) {
+      files.moveToFolder(draggedId, folderId);
+    }
     draggedId = null;
+    draggedFolderId = null;
     dragOverTarget = null;
   }
 
@@ -173,12 +198,20 @@
                   />
                 </div>
               {:else}
-                <div class="folder-header" style={folder.color ? `border-left:2px solid ${folder.color}` : 'border-left:2px solid transparent'}>
+                <div
+                  class="folder-header"
+                  style={folder.color ? `border-left:2px solid ${folder.color}` : 'border-left:2px solid transparent'}
+                  draggable="true"
+                  ondragstart={(e) => onFolderDragStart(e, folder.id)}
+                  ondragend={onDragEnd}
+                  class:dragging={draggedFolderId === folder.id}
+                  role="listitem"
+                >
                   <button
                     class="folder-toggle"
                     onclick={() => folderUi.toggle(folder.name)}
                     ondblclick={() => startFolderRename(folder.id, folder.name)}
-                    title="Double-click to rename"
+                    title="Drag to reorder · double-click to rename"
                   >
                     <span class="sb-arrow" class:open={folderUi.isExpanded(folder.name)}>▸</span>
                     <span class="folder-icon">{folder.icon || '📁'}</span>
@@ -321,6 +354,7 @@
     background: var(--accent-bg);
   }
   .folder-header { display: flex; align-items: center; }
+  .folder-header.dragging { opacity: 0.45; }
   .folder-toggle {
     display: flex; align-items: center; gap: 0.3rem; flex: 1; min-width: 0;
     padding: 0.3rem 0.4rem; border: none; border-radius: 4px;
