@@ -257,6 +257,19 @@ export const files = {
   // folderName (or null); folders are rebuilt from the distinct names, reusing
   // an existing folder's id when the name matches so collapse state survives.
   replaceFromSync(notes: (Omit<FileEntry, 'id' | 'folderId'> & { folderName: string | null })[]) {
+    // Guard against losing in-flight edits: a sync snapshots local content, then
+    // awaits the network round-trip. Edits made during that window are still
+    // dirty and would be silently overwritten by the stale snapshot coming back.
+    // Key currently-dirty files by folder+name so we can keep the local copy
+    // when the incoming content differs (a real unsaved divergence).
+    const folderNameById = new Map(_files.folders.map(f => [f.id, f.name]))
+    const dirtyByKey = new Map<string, { content: string; updatedAt: number }>()
+    for (const f of _files.list) {
+      if (!f.dirty) continue
+      const fname = f.folderId ? (folderNameById.get(f.folderId) ?? null) : null
+      dirtyByKey.set(`${fname ?? ''} ${f.name}`, { content: f.content, updatedAt: f.updatedAt })
+    }
+
     const existingByName = new Map(_files.folders.map(f => [f.name, f]))
     const idByName = new Map<string, string>()
     const newFolders: Folder[] = []
@@ -272,11 +285,21 @@ export const files = {
     // of the visible file list.
     const newList: FileEntry[] = notes
       .filter(n => n.name !== '.gitkeep')
-      .map(({ folderName, ...rest }) => ({
-        ...rest,
-        id: nanoid(),
-        folderId: folderName ? idByName.get(folderName)! : null,
-      }))
+      .map(({ folderName, ...rest }) => {
+        // If this note was being edited locally while the sync was in flight and
+        // the incoming content differs, keep the unsaved local copy (still dirty)
+        // rather than clobbering it. Equal content means nothing was lost.
+        const local = dirtyByKey.get(`${folderName ?? ''} ${rest.name}`)
+        const preserve = local && local.content !== rest.content
+        return {
+          ...rest,
+          content: preserve ? local.content : rest.content,
+          updatedAt: preserve ? local.updatedAt : rest.updatedAt,
+          dirty: preserve ? true : rest.dirty,
+          id: nanoid(),
+          folderId: folderName ? idByName.get(folderName)! : null,
+        }
+      })
     _files.folders = newFolders
     _files.list.length = 0
     _files.list.push(...newList)
