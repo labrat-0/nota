@@ -48,6 +48,23 @@ if (import.meta.main) {
       process.exit(1)
     }
   }
+  // A weak JWT_SECRET makes session-token forgery trivial. Require real entropy
+  // and reject obvious placeholders rather than booting with a guessable secret.
+  const jwtSecret = process.env.JWT_SECRET!
+  if (jwtSecret.length < 32 || /change.?me|placeholder|secret|test|example/i.test(jwtSecret)) {
+    console.error('JWT_SECRET must be at least 32 chars of real entropy (no placeholder values)')
+    process.exit(1)
+  }
+  // TOKEN_ENC_KEY is optional but, if set, must be a valid base64-encoded 32-byte
+  // key — silently falling back to plaintext token storage is worse than failing loud.
+  const encKey = process.env.TOKEN_ENC_KEY
+  if (encKey != null && Buffer.from(encKey, 'base64').length !== 32) {
+    console.error('TOKEN_ENC_KEY, when set, must be base64-encoded 32 bytes')
+    process.exit(1)
+  }
+  if (encKey == null) {
+    console.warn('TOKEN_ENC_KEY not set — GitHub OAuth tokens will be stored in plaintext')
+  }
   const { migrate } = await import('./db/schema')
   const db = new Database(process.env.DB_PATH ?? '/data/nota.db')
   migrate(db)

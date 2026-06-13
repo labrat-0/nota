@@ -124,11 +124,11 @@ export function syncRoutes(): Hono<{ Variables: AppVariables }> {
       if (err instanceof Error && err.message.includes('rate limit')) {
         return c.json({ error: 'rate_limited' }, 429)
       }
-      return c.json({ error: 'github_error', message: err instanceof Error ? err.message : 'unknown' }, 502)
+      return c.json({ error: 'github_error' }, 502)
     }
   })
 
-  app.delete('/:filename', jwtMiddleware, userMiddleware, async (c) => {
+  app.delete('/:filename', jwtMiddleware, userMiddleware, syncLimiter, async (c) => {
     const user = c.get('dbUser')!
     const filename = c.req.param('filename')
 
@@ -155,10 +155,7 @@ export function syncRoutes(): Hono<{ Variables: AppVariables }> {
       return c.json({}, 204)
     } catch (err) {
       console.error('Delete error:', err)
-      return c.json(
-        { error: 'delete_failed', message: err instanceof Error ? err.message : 'unknown' },
-        400
-      )
+      return c.json({ error: 'delete_failed' }, 400)
     }
   })
 

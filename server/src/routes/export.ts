@@ -92,10 +92,7 @@ export function exportRoutes(): Hono<{ Variables: AppVariables }> {
       return c.body(result.stdout);
     } catch (err) {
       console.error('Pandoc error:', err);
-      return c.json(
-        { error: 'export_failed', message: err instanceof Error ? err.message : 'unknown' },
-        400
-      );
+      return c.json({ error: 'export_failed' }, 400);
     }
   });
 
