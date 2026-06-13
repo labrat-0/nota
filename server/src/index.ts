@@ -49,9 +49,15 @@ if (import.meta.main) {
     }
   }
   // A weak JWT_SECRET makes session-token forgery trivial. Require real entropy
-  // and reject obvious placeholders rather than booting with a guessable secret.
+  // (length is the actual protection) and reject only EXACT well-known
+  // placeholders — a substring match would wrongly reject a strong random
+  // secret that happens to contain "test", "secret", etc.
+  const PLACEHOLDER_SECRETS = new Set([
+    'changeme', 'change-me', 'change_me', 'placeholder',
+    'secret', 'test', 'example', 'your-secret-here', 'jwt-secret',
+  ])
   const jwtSecret = process.env.JWT_SECRET!
-  if (jwtSecret.length < 32 || /change.?me|placeholder|secret|test|example/i.test(jwtSecret)) {
+  if (jwtSecret.length < 32 || PLACEHOLDER_SECRETS.has(jwtSecret.toLowerCase())) {
     console.error('JWT_SECRET must be at least 32 chars of real entropy (no placeholder values)')
     process.exit(1)
   }
