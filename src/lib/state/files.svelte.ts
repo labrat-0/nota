@@ -231,11 +231,12 @@ export const files = {
     if (f) { f.folderId = folderId; touchFolders(); persist(); }
   },
 
-  newFile() {
-    const f: FileEntry = { id: nanoid(), name: 'untitled.md', content: '', handle: null, dirty: false, updatedAt: Date.now(), folderId: null };
+  newFile(folderId: string | null = null) {
+    const f: FileEntry = { id: nanoid(), name: 'untitled.md', content: '', handle: null, dirty: false, updatedAt: Date.now(), folderId };
     _files.list.push(f);
     _files.activeId = f.id;
     persist();
+    return f.id;
   },
 
   setActive(id: string) {
