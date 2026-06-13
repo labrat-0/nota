@@ -1,5 +1,11 @@
 import { auth } from '$lib/state/auth.svelte'
-import { files } from '$lib/state/files.svelte'
+import { files, type FolderMeta } from '$lib/state/files.svelte'
+
+// Folder metadata (color/icon/order) lives in a single repo file that rides the
+// normal note-sync path. It is excluded from the visible file list and parsed
+// into folder metadata on the way back.
+const MANIFEST_FOLDER = '.nota'
+const MANIFEST_NAME = 'workspace.json'
 
 export class SyncError extends Error {
   constructor(
@@ -44,6 +50,54 @@ export async function syncNotes(localNotes: SyncNote[]): Promise<SyncNote[]> {
   return res.json() as Promise<SyncNote[]>
 }
 
+// Serialize current folder metadata into the manifest note.
+function buildManifestNote(): SyncNote {
+  const manifest = {
+    version: 1,
+    folders: files.folders.map(f => ({
+      name: f.name,
+      color: f.color ?? null,
+      icon: f.icon ?? null,
+      order: f.order ?? 0,
+    })),
+  }
+  return {
+    name: MANIFEST_NAME,
+    content: JSON.stringify(manifest),
+    updatedAt: files.foldersUpdatedAt,
+    folder: MANIFEST_FOLDER,
+  }
+}
+
+// Split the merged sync result into the visible notes and the folder metadata
+// carried by the manifest, then replace the workspace. Shared by both syncs.
+function applyMerged(merged: SyncNote[]): void {
+  let folderMeta: FolderMeta[] | undefined
+  const visible = merged.filter(n => {
+    if (n.folder === MANIFEST_FOLDER && n.name === MANIFEST_NAME) {
+      try {
+        const parsed = JSON.parse(n.content) as { folders?: FolderMeta[] }
+        if (Array.isArray(parsed.folders)) folderMeta = parsed.folders
+      } catch { /* ignore a corrupt manifest — folders keep local metadata */ }
+      return false
+    }
+    // Defensive: never surface anything under the manifest folder as a note.
+    return n.folder !== MANIFEST_FOLDER
+  })
+  const handleMap = new Map(files.list.map(f => [f.name, f.handle]))
+  files.replaceFromSync(
+    visible.map(n => ({
+      name: n.name,
+      content: n.content,
+      updatedAt: n.updatedAt,
+      handle: handleMap.get(n.name) ?? null,
+      dirty: false,
+      folderName: n.folder ?? null,
+    })),
+    folderMeta,
+  )
+}
+
 // Push local notes to GitHub, then replace the local list with the merged
 // result (preserving any FileSystemFileHandles by name). Shared by the
 // Toolbar and Sidebar so the merge logic lives in exactly one place.
@@ -64,16 +118,10 @@ export async function syncAndReplace(): Promise<void> {
       localNotes.push({ name: '.gitkeep', content: '', updatedAt: Date.now(), folder: folder.name })
     }
   }
-  const merged = await syncNotes(localNotes)
-  const handleMap = new Map(files.list.map(f => [f.name, f.handle]))
-  files.replaceFromSync(merged.map(n => ({
-    name: n.name,
-    content: n.content,
-    updatedAt: n.updatedAt,
-    handle: handleMap.get(n.name) ?? null,
-    dirty: false,
-    folderName: n.folder ?? null,
-  })))
+  // Folder color/icon/order travel in the manifest so they survive sync rebuilds
+  // and follow the user across devices.
+  localNotes.push(buildManifestNote())
+  applyMerged(await syncNotes(localNotes))
 }
 
 // Pull-only sync for a fresh device: send no local notes so the server returns
@@ -84,12 +132,5 @@ export async function syncAndReplace(): Promise<void> {
 export async function pullFromRemote(): Promise<void> {
   const merged = await syncNotes([])
   if (merged.length === 0) return
-  files.replaceFromSync(merged.map(n => ({
-    name: n.name,
-    content: n.content,
-    updatedAt: n.updatedAt,
-    handle: null,
-    dirty: false,
-    folderName: n.folder ?? null,
-  })))
+  applyMerged(merged)
 }
