@@ -6,7 +6,9 @@
   import { deleteNote, DeleteError } from '$lib/utils/delete';
 
   // Optional folder colors — neutral (null) by default.
-  const FOLDER_COLORS = ['#e0a23a', '#4ec98a', '#6ea8fe', '#d782e0', '#e05252', '#9aa3b2'];
+  const FOLDER_COLORS = ['#e0a23a', '#e0683a', '#e05252', '#d782e0', '#9b6ef0', '#6ea8fe', '#4ec9c9', '#4ec98a', '#9aa3b2'];
+  // Curated folder icons; null resets to the default 📁.
+  const FOLDER_ICONS = ['📁', '📂', '📝', '💼', '🏠', '🚀', '⭐', '🔥', '💡', '📚', '🎯', '🧪', '🎨', '🔒', '📦', '🌱'];
 
   let renamingId: string | null = $state(null);
   let renameValue = $state('');
@@ -58,7 +60,9 @@
 
   function setColor(id: string, color: string | null) {
     files.setFolderColor(id, color);
-    colorPickerFor = null;
+  }
+  function setIcon(id: string, icon: string | null) {
+    files.setFolderIcon(id, icon);
   }
 
   function onDragStart(id: string) { draggedId = id; }
@@ -159,7 +163,7 @@
             >
               {#if renamingFolderId === folder.id}
                 <div class="folder-header">
-                  <span class="folder-icon">📁</span>
+                  <span class="folder-icon">{folder.icon || '📁'}</span>
                   <input
                     class="rename-input"
                     bind:value={folderRenameValue}
@@ -177,15 +181,15 @@
                     title="Double-click to rename"
                   >
                     <span class="sb-arrow" class:open={folderUi.isExpanded(folder.name)}>▸</span>
-                    <span class="folder-icon" style={folder.color ? `color:${folder.color}` : ''}>📁</span>
+                    <span class="folder-icon">{folder.icon || '📁'}</span>
                     <span class="folder-name" style={folder.color ? `color:${folder.color}` : ''}>{folder.name}</span>
                     <span class="folder-count">{children.length}</span>
                   </button>
                   <button
                     class="folder-action"
                     onclick={() => colorPickerFor = colorPickerFor === folder.id ? null : folder.id}
-                    title="Folder color"
-                    aria-label="Set color for {folder.name}"
+                    title="Folder icon & color"
+                    aria-label="Style folder {folder.name}"
                   >
                     <span class="color-dot" style={folder.color ? `background:${folder.color}` : ''}></span>
                   </button>
@@ -197,17 +201,39 @@
                   >✕</button>
                 </div>
                 {#if colorPickerFor === folder.id}
-                  <div class="color-picker">
-                    {#each FOLDER_COLORS as c (c)}
-                      <button
-                        class="swatch"
-                        style="background:{c}"
-                        class:sel={folder.color === c}
-                        onclick={() => setColor(folder.id, c)}
-                        aria-label="Color {c}"
-                      ></button>
-                    {/each}
-                    <button class="swatch none" class:sel={!folder.color} onclick={() => setColor(folder.id, null)} title="No color" aria-label="No color">✕</button>
+                  <div class="style-picker">
+                    <div class="picker-label">Icon</div>
+                    <div class="icon-row">
+                      {#each FOLDER_ICONS as ic (ic)}
+                        <button
+                          class="icon-swatch"
+                          class:sel={(folder.icon || '📁') === ic}
+                          onclick={() => setIcon(folder.id, ic === '📁' ? null : ic)}
+                          aria-label="Icon {ic}"
+                        >{ic}</button>
+                      {/each}
+                    </div>
+                    <div class="picker-label">Color</div>
+                    <div class="color-row">
+                      {#each FOLDER_COLORS as c (c)}
+                        <button
+                          class="swatch"
+                          style="background:{c}"
+                          class:sel={folder.color === c}
+                          onclick={() => setColor(folder.id, c)}
+                          aria-label="Color {c}"
+                        ></button>
+                      {/each}
+                      <label class="swatch custom" title="Custom color">
+                        <input
+                          type="color"
+                          value={folder.color ?? '#888888'}
+                          oninput={(e) => setColor(folder.id, e.currentTarget.value)}
+                          aria-label="Custom color"
+                        />
+                      </label>
+                      <button class="swatch none" class:sel={!folder.color} onclick={() => setColor(folder.id, null)} title="No color" aria-label="No color">✕</button>
+                    </div>
                   </div>
                 {/if}
               {/if}
@@ -315,10 +341,23 @@
     border: 1px solid var(--border); display: inline-block;
     background: var(--bg-surface);
   }
-  .color-picker {
-    display: flex; flex-wrap: wrap; gap: 0.3rem;
-    padding: 0.35rem 0.5rem 0.45rem 1.4rem;
+  .style-picker {
+    padding: 0.4rem 0.5rem 0.5rem 1.4rem;
   }
+  .picker-label {
+    font-size: 0.56rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--text-faint);
+    margin: 0.25rem 0 0.25rem;
+  }
+  .icon-row, .color-row { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .icon-swatch {
+    width: 1.35rem; height: 1.35rem; padding: 0;
+    border: 1px solid transparent; border-radius: 5px;
+    background: none; cursor: pointer; font-size: 0.85rem;
+    display: grid; place-items: center; line-height: 1;
+  }
+  .icon-swatch:hover { background: var(--bg-surface); }
+  .icon-swatch.sel { border-color: var(--accent); background: var(--accent-bg); }
   .swatch {
     width: 1rem; height: 1rem; border-radius: 50%;
     border: 1px solid var(--border); cursor: pointer; padding: 0;
@@ -327,6 +366,15 @@
   .swatch.none {
     background: var(--bg-surface); color: var(--text-faint);
     font-size: 0.6rem; line-height: 1; display: grid; place-items: center;
+  }
+  .swatch.custom {
+    position: relative; overflow: hidden;
+    background: conic-gradient(#e05252, #e0a23a, #4ec98a, #6ea8fe, #9b6ef0, #e05252);
+    display: grid; place-items: center;
+  }
+  .swatch.custom input[type="color"] {
+    position: absolute; inset: 0; opacity: 0;
+    width: 100%; height: 100%; padding: 0; border: none; cursor: pointer;
   }
   .sb-header-row { display: flex; align-items: center; }
   .sb-header-row .sb-header { width: auto; flex: 1; }
