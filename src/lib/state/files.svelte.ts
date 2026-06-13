@@ -16,6 +16,17 @@ export interface Folder {
   id: string;
   name: string;
   color?: string | null;
+  icon?: string | null;
+  order?: number;
+}
+
+// Folder metadata as carried in the synced workspace manifest. Keyed by folder
+// name (the unit of folder identity in sync, matching repo directories).
+export interface FolderMeta {
+  name: string;
+  color?: string | null;
+  icon?: string | null;
+  order?: number;
 }
 
 const STORAGE_KEY = 'nota-files'
@@ -63,19 +74,30 @@ const initialFile: FileEntry = {
   folderId: null,
 };
 
-type Persisted = { list: Omit<FileEntry, 'handle'>[]; activeId: string; folders?: Folder[] }
+type Persisted = { list: Omit<FileEntry, 'handle'>[]; activeId: string; folders?: Folder[]; foldersUpdatedAt?: number }
 
-function normalize(parsed: Persisted | null | undefined): { list: FileEntry[]; activeId: string; folders: Folder[] } {
+function normalize(parsed: Persisted | null | undefined): { list: FileEntry[]; activeId: string; folders: Folder[]; foldersUpdatedAt: number } {
   if (!parsed || !Array.isArray(parsed.list) || parsed.list.length === 0) {
-    return { list: [initialFile], activeId: initialFile.id, folders: [] }
+    return { list: [initialFile], activeId: initialFile.id, folders: [], foldersUpdatedAt: 0 }
   }
   const list = parsed.list.map(f => ({ ...f, handle: null, updatedAt: f.updatedAt ?? Date.now(), folderId: f.folderId ?? null }))
-  return { list, activeId: parsed.activeId, folders: Array.isArray(parsed.folders) ? parsed.folders : [] }
+  return {
+    list,
+    activeId: parsed.activeId,
+    folders: Array.isArray(parsed.folders) ? parsed.folders : [],
+    foldersUpdatedAt: parsed.foldersUpdatedAt ?? 0,
+  }
 }
 
 // Start from the synchronous default so SSR/first paint and the sync consumer
 // API are unaffected; the real workspace is loaded asynchronously by hydrate().
-const _files = $state<{ list: FileEntry[]; activeId: string; folders: Folder[] }>(normalize(null));
+const _files = $state<{ list: FileEntry[]; activeId: string; folders: Folder[]; foldersUpdatedAt: number }>(normalize(null));
+
+// Bump the folder-metadata clock whenever any folder field changes. The manifest
+// sync uses this as a last-write-wins timestamp across devices.
+function touchFolders() {
+  _files.foldersUpdatedAt = Math.max(Date.now(), _files.foldersUpdatedAt + 1);
+}
 
 // Guard so an early persist() (default state) can't clobber real IndexedDB data
 // before hydrate() has loaded it.
@@ -93,6 +115,7 @@ function persist() {
     list: _files.list.map(({ handle: _h, ...rest }) => rest),
     activeId: _files.activeId,
     folders: _files.folders,
+    foldersUpdatedAt: _files.foldersUpdatedAt,
   })).catch(() => { /* non-fatal */ })
 }
 
@@ -115,6 +138,7 @@ async function hydrate() {
     _files.list.push(...n.list)
     _files.activeId = n.activeId
     _files.folders = n.folders
+    _files.foldersUpdatedAt = n.foldersUpdatedAt
   }
   hydrated = true
   persist()  // seed IndexedDB when starting from the default workspace
@@ -132,6 +156,16 @@ export const files = {
     return _files.list.find(f => f.id === _files.activeId);
   },
   get folders() { return _files.folders; },
+  get foldersUpdatedAt() { return _files.foldersUpdatedAt; },
+
+  // Folders in display order: explicit `order` first, ties broken by insertion
+  // index so folders without an order keep a stable position.
+  get orderedFolders(): Folder[] {
+    return _files.folders
+      .map((f, i) => ({ f, i }))
+      .sort((a, b) => (a.f.order ?? a.i) - (b.f.order ?? b.i) || a.i - b.i)
+      .map(({ f }) => f);
+  },
 
   // True when the workspace is the untouched default welcome doc — used to
   // decide whether a fresh device should pull remote content rather than push
@@ -144,8 +178,11 @@ export const files = {
   },
 
   newFolder(name = 'New Folder') {
-    const folder: Folder = { id: nanoid(), name };
+    // New folders land at the end of the current display order.
+    const order = _files.folders.length;
+    const folder: Folder = { id: nanoid(), name, order };
     _files.folders.push(folder);
+    touchFolders();
     persist();
     return folder.id;
   },
@@ -154,12 +191,28 @@ export const files = {
     const trimmed = name.trim();
     if (!trimmed) return;
     const folder = _files.folders.find(f => f.id === id);
-    if (folder) { folder.name = trimmed; persist(); }
+    if (folder) { folder.name = trimmed; touchFolders(); persist(); }
   },
 
   setFolderColor(id: string, color: string | null) {
     const folder = _files.folders.find(f => f.id === id);
-    if (folder) { folder.color = color; persist(); }
+    if (folder) { folder.color = color; touchFolders(); persist(); }
+  },
+
+  setFolderIcon(id: string, icon: string | null) {
+    const folder = _files.folders.find(f => f.id === id);
+    if (folder) { folder.icon = icon; touchFolders(); persist(); }
+  },
+
+  // Rewrite folder display order from an ordered list of ids. Ids not present
+  // are appended after, keeping their relative order.
+  reorderFolders(orderedIds: string[]) {
+    const rank = new Map(orderedIds.map((id, i) => [id, i]));
+    for (const f of _files.folders) {
+      f.order = rank.has(f.id) ? rank.get(f.id)! : rank.size + (f.order ?? 0);
+    }
+    touchFolders();
+    persist();
   },
 
   deleteFolder(id: string) {
@@ -169,19 +222,21 @@ export const files = {
       if (f.folderId === id) f.folderId = null;
     }
     _files.folders.splice(index, 1);
+    touchFolders();
     persist();
   },
 
   moveToFolder(fileId: string, folderId: string | null) {
     const f = _files.list.find(f => f.id === fileId);
-    if (f) { f.folderId = folderId; persist(); }
+    if (f) { f.folderId = folderId; touchFolders(); persist(); }
   },
 
-  newFile() {
-    const f: FileEntry = { id: nanoid(), name: 'untitled.md', content: '', handle: null, dirty: false, updatedAt: Date.now(), folderId: null };
+  newFile(folderId: string | null = null) {
+    const f: FileEntry = { id: nanoid(), name: 'untitled.md', content: '', handle: null, dirty: false, updatedAt: Date.now(), folderId };
     _files.list.push(f);
     _files.activeId = f.id;
     persist();
+    return f.id;
   },
 
   setActive(id: string) {
@@ -256,7 +311,12 @@ export const files = {
   // Replace the whole workspace from a sync result. Each note carries a
   // folderName (or null); folders are rebuilt from the distinct names, reusing
   // an existing folder's id when the name matches so collapse state survives.
-  replaceFromSync(notes: (Omit<FileEntry, 'id' | 'folderId'> & { folderName: string | null })[]) {
+  // `folderMeta` (from the synced workspace manifest) supplies color/icon/order
+  // by folder name; omitted fields fall back to the existing local value.
+  replaceFromSync(
+    notes: (Omit<FileEntry, 'id' | 'folderId'> & { folderName: string | null })[],
+    folderMeta?: FolderMeta[],
+  ) {
     // Guard against losing in-flight edits: a sync snapshots local content, then
     // awaits the network round-trip. Edits made during that window are still
     // dirty and would be silently overwritten by the stale snapshot coming back.
@@ -280,6 +340,26 @@ export const files = {
         newFolders.push(folder)
       }
     }
+    // A manifest may list a folder that has no notes (and whose .gitkeep didn't
+    // round-trip yet) — make sure it still appears.
+    for (const m of folderMeta ?? []) {
+      if (!idByName.has(m.name)) {
+        const folder = existingByName.get(m.name) ?? { id: nanoid(), name: m.name }
+        idByName.set(m.name, folder.id)
+        newFolders.push(folder)
+      }
+    }
+    // Apply manifest metadata by name. Omitted fields keep the existing local
+    // value so a partial/old manifest never wipes a setting.
+    const metaByName = new Map((folderMeta ?? []).map(m => [m.name, m]))
+    for (const folder of newFolders) {
+      const m = metaByName.get(folder.name)
+      if (!m) continue
+      if (m.color !== undefined) folder.color = m.color
+      if (m.icon !== undefined) folder.icon = m.icon
+      if (m.order !== undefined) folder.order = m.order
+    }
+    newFolders.sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     // `.gitkeep` entries exist only to materialise an empty folder on GitHub
     // (the folder is rebuilt from its name in the loop above) — keep them out
     // of the visible file list.
