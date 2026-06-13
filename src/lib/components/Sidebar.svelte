@@ -2,6 +2,7 @@
 <script lang="ts">
   import { files, type FileEntry } from '$lib/state/files.svelte';
   import { layout } from '$lib/state/layout.svelte';
+  import { folderUi } from '$lib/state/folderUi.svelte';
   import { deleteNote, DeleteError } from '$lib/utils/delete';
 
   // Optional folder colors — neutral (null) by default.
@@ -11,7 +12,6 @@
   let renameValue = $state('');
   let renamingFolderId: string | null = $state(null);
   let folderRenameValue = $state('');
-  let collapsedFolders = $state<Set<string>>(new Set());
   let colorPickerFor = $state<string | null>(null);
   let draggedId: string | null = $state(null);
   let dragOverTarget = $state<string | null>(null); // folder id, or '__unfiled__'
@@ -51,15 +51,9 @@
     files.deleteFolder(id);
   }
 
-  function toggleFolderCollapse(id: string) {
-    const next = new Set(collapsedFolders);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    collapsedFolders = next;
-  }
-
   function collapseAll() {
-    const allCollapsed = files.folders.length > 0 && files.folders.every(f => collapsedFolders.has(f.id));
-    collapsedFolders = allCollapsed ? new Set() : new Set(files.folders.map(f => f.id));
+    const names = files.folders.map(f => f.name);
+    folderUi.setAll(names, !folderUi.anyExpanded(names));
   }
 
   function setColor(id: string, color: string | null) {
@@ -153,7 +147,7 @@
         {/snippet}
 
         <div class="file-list">
-          {#each files.folders as folder (folder.id)}
+          {#each files.orderedFolders as folder (folder.id)}
             {@const children = files.list.filter(f => f.folderId === folder.id)}
             <div
               class="folder"
@@ -178,11 +172,11 @@
                 <div class="folder-header" style={folder.color ? `border-left:2px solid ${folder.color}` : 'border-left:2px solid transparent'}>
                   <button
                     class="folder-toggle"
-                    onclick={() => toggleFolderCollapse(folder.id)}
+                    onclick={() => folderUi.toggle(folder.name)}
                     ondblclick={() => startFolderRename(folder.id, folder.name)}
                     title="Double-click to rename"
                   >
-                    <span class="sb-arrow" class:open={!collapsedFolders.has(folder.id)}>▸</span>
+                    <span class="sb-arrow" class:open={folderUi.isExpanded(folder.name)}>▸</span>
                     <span class="folder-icon" style={folder.color ? `color:${folder.color}` : ''}>📁</span>
                     <span class="folder-name" style={folder.color ? `color:${folder.color}` : ''}>{folder.name}</span>
                     <span class="folder-count">{children.length}</span>
@@ -217,7 +211,7 @@
                   </div>
                 {/if}
               {/if}
-              {#if !collapsedFolders.has(folder.id)}
+              {#if folderUi.isExpanded(folder.name)}
                 <div class="folder-children">
                   {#each children as file (file.id)}
                     {@render fileRow(file)}
