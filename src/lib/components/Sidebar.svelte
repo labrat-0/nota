@@ -2,18 +2,22 @@
 <script lang="ts">
   import { files, type FileEntry } from '$lib/state/files.svelte';
   import { layout } from '$lib/state/layout.svelte';
+  import { folderUi } from '$lib/state/folderUi.svelte';
   import { deleteNote, DeleteError } from '$lib/utils/delete';
 
   // Optional folder colors — neutral (null) by default.
-  const FOLDER_COLORS = ['#e0a23a', '#4ec98a', '#6ea8fe', '#d782e0', '#e05252', '#9aa3b2'];
+  const FOLDER_COLORS = ['#e0a23a', '#e0683a', '#e05252', '#d782e0', '#9b6ef0', '#6ea8fe', '#4ec9c9', '#4ec98a', '#9aa3b2'];
+  // Curated folder icons; null resets to the default 📁.
+  const FOLDER_ICONS = ['📁', '📂', '📝', '💼', '🏠', '🚀', '⭐', '🔥', '💡', '📚', '🎯', '🧪', '🎨', '🔒', '📦', '🌱'];
 
   let renamingId: string | null = $state(null);
   let renameValue = $state('');
   let renamingFolderId: string | null = $state(null);
   let folderRenameValue = $state('');
-  let collapsedFolders = $state<Set<string>>(new Set());
   let colorPickerFor = $state<string | null>(null);
+  let menu = $state<{ id: string; name: string; x: number; y: number } | null>(null);
   let draggedId: string | null = $state(null);
+  let draggedFolderId: string | null = $state(null); // set while reordering a folder
   let dragOverTarget = $state<string | null>(null); // folder id, or '__unfiled__'
   let deleteError: string | null = $state(null);
   let deletingId: string | null = $state(null);
@@ -46,32 +50,66 @@
     startFolderRename(id, 'New Folder');
   }
 
+  // Create a new document inside a folder and make sure the folder is open so
+  // the file is visible.
+  function newFileInFolder(folderId: string, folderName: string) {
+    const id = files.newFile(folderId);
+    if (!folderUi.isExpanded(folderName)) folderUi.toggle(folderName);
+    startRename(id, 'untitled.md');
+  }
+
+  function openMenu(e: MouseEvent, id: string, name: string) {
+    e.preventDefault();
+    menu = { id, name, x: e.clientX, y: e.clientY };
+  }
+  function closeMenu() { menu = null; }
+
   function removeFolder(id: string, name: string) {
     if (!confirm(`Delete folder "${name}"? Files inside move to Unfiled.`)) return;
     files.deleteFolder(id);
   }
 
-  function toggleFolderCollapse(id: string) {
-    const next = new Set(collapsedFolders);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    collapsedFolders = next;
-  }
-
   function collapseAll() {
-    const allCollapsed = files.folders.length > 0 && files.folders.every(f => collapsedFolders.has(f.id));
-    collapsedFolders = allCollapsed ? new Set() : new Set(files.folders.map(f => f.id));
+    const names = files.folders.map(f => f.name);
+    folderUi.setAll(names, !folderUi.anyExpanded(names));
   }
 
   function setColor(id: string, color: string | null) {
     files.setFolderColor(id, color);
-    colorPickerFor = null;
+  }
+  function setIcon(id: string, icon: string | null) {
+    files.setFolderIcon(id, icon);
   }
 
   function onDragStart(id: string) { draggedId = id; }
-  function onDragEnd() { draggedId = null; dragOverTarget = null; }
+  function onDragEnd() { draggedId = null; draggedFolderId = null; dragOverTarget = null; }
+
+  function onFolderDragStart(e: DragEvent, id: string) {
+    draggedFolderId = id;
+    // Don't let a folder drag also register as a file drag.
+    e.stopPropagation();
+  }
+
+  // Move the dragged folder to sit before the drop-target folder.
+  function reorderFolderBefore(targetId: string) {
+    if (!draggedFolderId || draggedFolderId === targetId) return;
+    const ids = files.orderedFolders.map(f => f.id);
+    const from = ids.indexOf(draggedFolderId);
+    if (from !== -1) ids.splice(from, 1);
+    const to = ids.indexOf(targetId);
+    ids.splice(to === -1 ? ids.length : to, 0, draggedFolderId);
+    files.reorderFolders(ids);
+  }
+
   function onDrop(folderId: string | null) {
-    if (draggedId) files.moveToFolder(draggedId, folderId);
+    if (draggedFolderId) {
+      // Reordering: only meaningful when dropped on another folder.
+      if (folderId) reorderFolderBefore(folderId);
+    } else if (draggedId) {
+      files.moveToFolder(draggedId, folderId);
+    }
     draggedId = null;
+    draggedFolderId = null;
     dragOverTarget = null;
   }
 
@@ -153,7 +191,7 @@
         {/snippet}
 
         <div class="file-list">
-          {#each files.folders as folder (folder.id)}
+          {#each files.orderedFolders as folder (folder.id)}
             {@const children = files.list.filter(f => f.folderId === folder.id)}
             <div
               class="folder"
@@ -165,7 +203,7 @@
             >
               {#if renamingFolderId === folder.id}
                 <div class="folder-header">
-                  <span class="folder-icon">📁</span>
+                  <span class="folder-icon">{folder.icon || '📁'}</span>
                   <input
                     class="rename-input"
                     bind:value={folderRenameValue}
@@ -175,23 +213,38 @@
                   />
                 </div>
               {:else}
-                <div class="folder-header" style={folder.color ? `border-left:2px solid ${folder.color}` : 'border-left:2px solid transparent'}>
+                <div
+                  class="folder-header"
+                  style={folder.color ? `border-left:2px solid ${folder.color}` : 'border-left:2px solid transparent'}
+                  draggable="true"
+                  ondragstart={(e) => onFolderDragStart(e, folder.id)}
+                  ondragend={onDragEnd}
+                  class:dragging={draggedFolderId === folder.id}
+                  oncontextmenu={(e) => openMenu(e, folder.id, folder.name)}
+                  role="listitem"
+                >
                   <button
                     class="folder-toggle"
-                    onclick={() => toggleFolderCollapse(folder.id)}
+                    onclick={() => folderUi.toggle(folder.name)}
                     ondblclick={() => startFolderRename(folder.id, folder.name)}
-                    title="Double-click to rename"
+                    title="Drag to reorder · double-click to rename"
                   >
-                    <span class="sb-arrow" class:open={!collapsedFolders.has(folder.id)}>▸</span>
-                    <span class="folder-icon" style={folder.color ? `color:${folder.color}` : ''}>📁</span>
+                    <span class="sb-arrow" class:open={folderUi.isExpanded(folder.name)}>▸</span>
+                    <span class="folder-icon">{folder.icon || '📁'}</span>
                     <span class="folder-name" style={folder.color ? `color:${folder.color}` : ''}>{folder.name}</span>
                     <span class="folder-count">{children.length}</span>
                   </button>
                   <button
+                    class="folder-action new-in-folder"
+                    onclick={() => newFileInFolder(folder.id, folder.name)}
+                    title="New document in {folder.name}"
+                    aria-label="New document in {folder.name}"
+                  >＋</button>
+                  <button
                     class="folder-action"
                     onclick={() => colorPickerFor = colorPickerFor === folder.id ? null : folder.id}
-                    title="Folder color"
-                    aria-label="Set color for {folder.name}"
+                    title="Folder icon & color"
+                    aria-label="Style folder {folder.name}"
                   >
                     <span class="color-dot" style={folder.color ? `background:${folder.color}` : ''}></span>
                   </button>
@@ -203,21 +256,43 @@
                   >✕</button>
                 </div>
                 {#if colorPickerFor === folder.id}
-                  <div class="color-picker">
-                    {#each FOLDER_COLORS as c (c)}
-                      <button
-                        class="swatch"
-                        style="background:{c}"
-                        class:sel={folder.color === c}
-                        onclick={() => setColor(folder.id, c)}
-                        aria-label="Color {c}"
-                      ></button>
-                    {/each}
-                    <button class="swatch none" class:sel={!folder.color} onclick={() => setColor(folder.id, null)} title="No color" aria-label="No color">✕</button>
+                  <div class="style-picker">
+                    <div class="picker-label">Icon</div>
+                    <div class="icon-row">
+                      {#each FOLDER_ICONS as ic (ic)}
+                        <button
+                          class="icon-swatch"
+                          class:sel={(folder.icon || '📁') === ic}
+                          onclick={() => setIcon(folder.id, ic === '📁' ? null : ic)}
+                          aria-label="Icon {ic}"
+                        >{ic}</button>
+                      {/each}
+                    </div>
+                    <div class="picker-label">Color</div>
+                    <div class="color-row">
+                      {#each FOLDER_COLORS as c (c)}
+                        <button
+                          class="swatch"
+                          style="background:{c}"
+                          class:sel={folder.color === c}
+                          onclick={() => setColor(folder.id, c)}
+                          aria-label="Color {c}"
+                        ></button>
+                      {/each}
+                      <label class="swatch custom" title="Custom color">
+                        <input
+                          type="color"
+                          value={folder.color ?? '#888888'}
+                          oninput={(e) => setColor(folder.id, e.currentTarget.value)}
+                          aria-label="Custom color"
+                        />
+                      </label>
+                      <button class="swatch none" class:sel={!folder.color} onclick={() => setColor(folder.id, null)} title="No color" aria-label="No color">✕</button>
+                    </div>
                   </div>
                 {/if}
               {/if}
-              {#if !collapsedFolders.has(folder.id)}
+              {#if folderUi.isExpanded(folder.name)}
                 <div class="folder-children">
                   {#each children as file (file.id)}
                     {@render fileRow(file)}
@@ -267,7 +342,21 @@
       <em>created with ☕ by <a href="https://ratlabs.tech" target="_blank" rel="noopener noreferrer">labrat mick</a></em>
     </div>
   </div>
+
+  {#if menu}
+    <!-- Click-away backdrop + the folder context menu. -->
+    <button class="menu-backdrop" onclick={closeMenu} oncontextmenu={(e) => { e.preventDefault(); closeMenu(); }} aria-label="Close menu"></button>
+    <div class="ctx-menu" style="left:{menu.x}px; top:{menu.y}px" role="menu">
+      <button role="menuitem" onclick={() => { const m = menu!; closeMenu(); startFolderRename(m.id, m.name); }}>✏️ Rename</button>
+      <button role="menuitem" onclick={() => { const m = menu!; closeMenu(); newFileInFolder(m.id, m.name); }}>＋ New document</button>
+      <button role="menuitem" onclick={() => { colorPickerFor = menu!.id; closeMenu(); }}>🎨 Icon & color</button>
+      <div class="ctx-sep"></div>
+      <button role="menuitem" class="ctx-danger" onclick={() => { const m = menu!; closeMenu(); removeFolder(m.id, m.name); }}>🗑 Delete folder</button>
+    </div>
+  {/if}
 </div>
+
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape') closeMenu(); }} />
 
 <style>
   .sidebar {
@@ -301,6 +390,7 @@
     background: var(--accent-bg);
   }
   .folder-header { display: flex; align-items: center; }
+  .folder-header.dragging { opacity: 0.45; }
   .folder-toggle {
     display: flex; align-items: center; gap: 0.3rem; flex: 1; min-width: 0;
     padding: 0.3rem 0.4rem; border: none; border-radius: 4px;
@@ -316,15 +406,57 @@
     display: inline-flex; align-items: center; opacity: 0.5;
   }
   .folder-header:hover .folder-action { opacity: 1; }
+  .new-in-folder {
+    font-size: 0.9rem; line-height: 1; color: var(--text-muted);
+    opacity: 0; padding: 0 0.2rem;
+  }
+  .folder-header:hover .new-in-folder { opacity: 0.6; }
+  .new-in-folder:hover { opacity: 1 !important; color: var(--accent); }
+
+  .menu-backdrop {
+    position: fixed; inset: 0; z-index: 40;
+    background: none; border: none; padding: 0; cursor: default;
+  }
+  .ctx-menu {
+    position: fixed; z-index: 41; min-width: 11rem;
+    background: var(--bg-surface); border: 1px solid var(--border);
+    border-radius: 7px; padding: 0.3rem;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.25);
+    display: flex; flex-direction: column;
+  }
+  .ctx-menu button {
+    display: flex; align-items: center; gap: 0.5rem;
+    width: 100%; text-align: left;
+    padding: 0.4rem 0.55rem; border: none; border-radius: 4px;
+    background: none; cursor: pointer;
+    color: var(--text); font-size: 0.76rem;
+  }
+  .ctx-menu button:hover { background: var(--accent-bg); color: var(--accent); }
+  .ctx-menu .ctx-danger { color: #ff5555; }
+  .ctx-menu .ctx-danger:hover { background: rgba(255,85,85,0.12); color: #ff5555; }
+  .ctx-sep { height: 1px; margin: 0.25rem 0.2rem; background: var(--border-subtle); }
   .color-dot {
     width: 0.7rem; height: 0.7rem; border-radius: 50%;
     border: 1px solid var(--border); display: inline-block;
     background: var(--bg-surface);
   }
-  .color-picker {
-    display: flex; flex-wrap: wrap; gap: 0.3rem;
-    padding: 0.35rem 0.5rem 0.45rem 1.4rem;
+  .style-picker {
+    padding: 0.4rem 0.5rem 0.5rem 1.4rem;
   }
+  .picker-label {
+    font-size: 0.56rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--text-faint);
+    margin: 0.25rem 0 0.25rem;
+  }
+  .icon-row, .color-row { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .icon-swatch {
+    width: 1.35rem; height: 1.35rem; padding: 0;
+    border: 1px solid transparent; border-radius: 5px;
+    background: none; cursor: pointer; font-size: 0.85rem;
+    display: grid; place-items: center; line-height: 1;
+  }
+  .icon-swatch:hover { background: var(--bg-surface); }
+  .icon-swatch.sel { border-color: var(--accent); background: var(--accent-bg); }
   .swatch {
     width: 1rem; height: 1rem; border-radius: 50%;
     border: 1px solid var(--border); cursor: pointer; padding: 0;
@@ -333,6 +465,15 @@
   .swatch.none {
     background: var(--bg-surface); color: var(--text-faint);
     font-size: 0.6rem; line-height: 1; display: grid; place-items: center;
+  }
+  .swatch.custom {
+    position: relative; overflow: hidden;
+    background: conic-gradient(#e05252, #e0a23a, #4ec98a, #6ea8fe, #9b6ef0, #e05252);
+    display: grid; place-items: center;
+  }
+  .swatch.custom input[type="color"] {
+    position: absolute; inset: 0; opacity: 0;
+    width: 100%; height: 100%; padding: 0; border: none; cursor: pointer;
   }
   .sb-header-row { display: flex; align-items: center; }
   .sb-header-row .sb-header { width: auto; flex: 1; }
