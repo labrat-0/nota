@@ -18,14 +18,15 @@ npm run build    # adapter-static → build/
 src/lib/state/
   theme.svelte.ts      # dark/light toggle, localStorage
   layout.svelte.ts     # sidebarOpen, previewOpen
-  files.svelte.ts      # file list, active file, rename, dirty tracking
+  files.svelte.ts      # file list, folders (color/icon/order), dirty tracking, foldersUpdatedAt
+  folderUi.svelte.ts   # per-device folder expand state (collapsed by default), localStorage
   auth.svelte.ts       # GitHub OAuth user state, plan field
   aiconfig.svelte.ts   # BYOK provider/apiKey/model/baseUrl, localStorage
   focus.svelte.ts      # focus mode active + word goal
 
 src/lib/components/
   Toolbar.svelte       # logo, filename, Sync, Export dropdown, account menu
-  Sidebar.svelte       # file list, dblclick-to-rename, new/open
+  Sidebar.svelte       # file list, folders (icon/color picker, drag-reorder, context menu), rename
   Editor.svelte        # CodeMirror 6
   Preview.svelte       # marked.js render, word/char count
   Pane.svelte          # collapsible pane wrapper
@@ -39,7 +40,7 @@ src/lib/utils/
   docx.ts              # mammoth.js DOCX→Markdown
   nanoid.ts            # ID generator
   ai.ts                # BYOK provider abstraction, generateFromTemplate()
-  sync.ts              # GitHub sync API client
+  sync.ts              # GitHub sync API client; folder metadata via .nota/workspace.json manifest
   export.ts            # multi-format export API client
   table.ts             # GFM table rendering
 
@@ -86,7 +87,7 @@ BYOK AI template-fill. No paywall — every signed-in user has full access.
 | Visual table editor | `TableEditor.svelte` |
 | Focus mode | word-goal tracking |
 | Export PDF / HTML / DOCX / EPUB / RST | Pandoc backend |
-| GitHub repo sync | needs GitHub OAuth + repo scope |
+| GitHub repo sync | needs GitHub OAuth + repo scope; folder color/icon/order sync via `.nota/workspace.json` manifest (last-write-wins on `foldersUpdatedAt`) |
 | AI template-fill (BYOK) | user supplies own API key, stored browser-side |
 
 **Paywall deferred.** Pro gating was removed in `f460e1a` until a payment
