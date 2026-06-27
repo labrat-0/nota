@@ -2,15 +2,13 @@
 
 # ✍️ Nota
 
-### The markdown editor that gets out of your way.
+### A fast, local-first markdown editor in your browser.
 
-**Write. Preview. Export. Sync. Done.**
+**Write. Preview. Export. Done — entirely on your machine.**
 
-[**→ Try it live at nota.ratlabs.tech**](https://nota.ratlabs.tech)
-
-[![Live](https://img.shields.io/badge/live-nota.ratlabs.tech-orange)](https://nota.ratlabs.tech)
-[![PWA](https://img.shields.io/badge/PWA-installable-blueviolet)](https://nota.ratlabs.tech)
-[![BYOK AI](https://img.shields.io/badge/AI-bring%20your%20own%20key-black)](https://nota.ratlabs.tech)
+![PWA](https://img.shields.io/badge/PWA-installable-blueviolet)
+![BYOK AI](https://img.shields.io/badge/AI-bring%20your%20own%20key-black)
+![License](https://img.shields.io/badge/license-MIT-green)
 
 </div>
 
@@ -18,75 +16,95 @@
 
 ## What is Nota?
 
-Nota is a fast, distraction-free **markdown editor in your browser** — no account required to start writing, no telemetry watching over your shoulder, no Electron bloat eating your RAM. Open it, write, and your words are yours.
+Nota is a distraction-free **markdown editor that runs fully in your browser** —
+no account, no sign-up, no telemetry, no server. Open it, write, and your words
+stay on *your* machine.
 
-Then, when you need more: live preview, 40+ templates, a visual table editor, focus mode, GitHub sync, five export formats, and AI that fills in your templates using *your own* API key.
+It's a single static web app. Clone it, run it, and everything works offline:
+live preview, 40+ templates, a visual table editor, focus mode, DOCX import,
+PDF/Markdown export, and optional AI that fills in templates using *your own*
+API key.
 
-It's the editor for people who love markdown and hate friction.
+There is no backend and nothing to host. The editor for people who love markdown
+and hate friction.
 
 ---
 
-## Why writers pick Nota
+## Features
 
 | | |
 |---|---|
-| ⚡ **Instant** | Loads in a blink. No splash screen, no onboarding wizard. Cursor's already blinking. |
-| 👁️ **Live preview** | See your rendered markdown side-by-side as you type. Word and character counts built in. |
-| 🔒 **Yours by default** | Files live on *your* machine via the File System Access API. No cloud lock-in. |
-| 📦 **Export anywhere** | One click to `.md`, **PDF, HTML, DOCX, EPUB, or reStructuredText**. |
-| 🔄 **GitHub sync** | Back your notes to a private repo. Write on one device, pick up on another. |
-| 🧠 **AI, on your terms** | Bring your own key (OpenAI, Anthropic, or any compatible provider). Your key, your data, your bill. |
-| 🌙 **Dark mode** | Because of course. |
+| ⚡ **Instant** | Loads in a blink. Static app, no onboarding, cursor's already blinking. |
+| 👁️ **Live preview** | Rendered markdown side-by-side as you type, with word/character counts. |
+| 🔒 **Yours by default** | Files live in your browser storage and on *your* disk via the File System Access API. Nothing leaves your machine. |
+| 📐 **40+ templates** | Meeting notes, READMEs, blog posts, specs, and more. |
+| ▦ **Visual table editor** | Build GFM tables without counting pipes. |
+| 🎯 **Focus mode** | Word-goal tracking to hit your daily target. |
+| 📥 **DOCX → Markdown** | Drop in a Word doc, get clean markdown out (mammoth.js, client-side). |
+| 📦 **Export** | One click to `.md` or **PDF** (via the browser print dialog). |
+| 🧠 **AI, on your terms (BYOK)** | Bring your own key (OpenAI, Anthropic, OpenRouter, or any compatible endpoint). Your key stays in your browser. |
+| 🌙 **Dark mode** | Of course. |
 | 📱 **Installable PWA** | Add to home screen. Works offline. Feels native. |
 
 ---
 
-## Features at a glance
+## Run it locally
 
-### ✨ Write
-- Clean **CodeMirror 6** editor — the same engine pros trust
-- **Live side-by-side preview** powered by `marked`
-- **Focus mode** with word-goal tracking to hit your daily target
-- **Dark / light** themes that remember your choice
+You need [Node.js](https://nodejs.org) 18+ and npm.
 
-### 📐 Structure
-- **40+ markdown templates** — meeting notes, READMEs, blog posts, specs, and more
-- **Visual table editor** — build GFM tables without counting pipes
-- **DOCX → Markdown** — drop in a Word doc, get clean markdown out (via mammoth.js)
+```bash
+git clone <your-fork-url>
+cd nota
+npm install
+npm run dev            # http://localhost:5173
+```
 
-### 🚀 Ship
-- **Export to 5 formats** — PDF, HTML, DOCX, EPUB, RST (Pandoc-powered backend)
-- **One-click `.md` export** for the purists
-- **GitHub repo sync** — your notes, version-controlled, in your own private repo
+That's it — open the URL and start writing.
 
-### 🤖 Augment
-- **AI template-fill (BYOK)** — describe what you need, let your chosen model draft it into a template
-- **Multi-provider** — OpenAI, Anthropic, or any OpenAI-compatible endpoint
-- **Keys stay in your browser** — never touch our servers
+To produce a static bundle you can host anywhere (or just open from disk):
 
----
+```bash
+npm run build          # outputs to ./build
+npm run preview        # serve the production build locally
+```
 
-## The Nota promise
-
-> **No paywall. No subscription. No "free tier" asterisks.**
-> Every feature is open to every signed-in user. Bring your own AI key if you want AI — pay nobody but your provider.
-
-We built Nota because the best tool is the one that respects you: your files, your keys, your attention.
+The build in `./build` is plain static files — drop them on any static host
+(Netlify, GitHub Pages, an S3 bucket, your own box) or serve them locally.
 
 ---
 
-## Built with
+## AI template-fill (optional, bring your own key)
 
-`SvelteKit 2` · `Svelte 5 runes` · `CodeMirror 6` · `marked` · `mammoth.js` · `Pandoc` · `vite-plugin-pwa`
+AI is entirely opt-in and runs **directly from your browser to your provider** —
+no key ever touches a server.
 
-Lean stack. Static-deployed frontend. Tiny, fast, and honest.
+1. Open **Settings** (gear icon).
+2. Choose a provider: OpenAI, Anthropic, OpenRouter, or a custom OpenAI-compatible endpoint.
+3. Paste your API key.
+
+The key is stored in your browser's `localStorage`. You pay your provider
+directly; Nota takes no cut and sees nothing.
 
 ---
 
-<div align="center">
+## Development
 
-### Stop fighting your editor. Start writing.
+```bash
+npm test               # run the vitest suite
+npm run check          # svelte-check (types + a11y)
+```
 
-[**→ Open Nota**](https://nota.ratlabs.tech)
+---
 
-</div>
+## Tech stack
+
+`SvelteKit 2` · `Svelte 5 runes` · `CodeMirror 6` · `marked` · `mammoth.js` ·
+`vite-plugin-pwa` · `@sveltejs/adapter-static`
+
+Lean, static, offline-first.
+
+---
+
+## License
+
+[MIT](./LICENSE) — use it, fork it, ship it.

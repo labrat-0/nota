@@ -1,15 +1,17 @@
 # Nota — Project State
 
-**Repo:** https://github.com/labrat-0/nota.git (private)  
-**Live:** https://nota.ratlabs.tech (GitHub Pages via gh-pages branch)  
+**What:** A local-first markdown editor that runs entirely in the browser.
+No backend, no account, no telemetry — a single static SvelteKit app.
 **Stack:** SvelteKit 2 + Svelte 5 runes, CodeMirror 6, marked 18, mammoth.js, vite-plugin-pwa, @sveltejs/adapter-static
 
 ## Commands
 
 ```bash
-npm run dev      # dev server
-npm test         # vitest (18 tests)
-npm run build    # adapter-static → build/
+npm run dev      # dev server (http://localhost:5173)
+npm test         # vitest
+npm run check    # svelte-check (types + a11y)
+npm run build    # adapter-static → build/ (plain static files)
+npm run preview  # serve the production build
 ```
 
 ## Key Files
@@ -18,48 +20,41 @@ npm run build    # adapter-static → build/
 src/lib/state/
   theme.svelte.ts      # dark/light toggle, localStorage
   layout.svelte.ts     # sidebarOpen, previewOpen
-  files.svelte.ts      # file list, folders (color/icon/order), dirty tracking, foldersUpdatedAt
+  files.svelte.ts      # file list, folders (color/icon/order), dirty tracking
   folderUi.svelte.ts   # per-device folder expand state (collapsed by default), localStorage
-  auth.svelte.ts       # GitHub OAuth user state, plan field
   aiconfig.svelte.ts   # BYOK provider/apiKey/model/baseUrl, localStorage
   focus.svelte.ts      # focus mode active + word goal
+  editor-bus.svelte.ts # editor insert bus
+  editorPrefs.svelte.ts# editor preferences
 
 src/lib/components/
-  Toolbar.svelte       # logo, filename, Sync, Export dropdown, account menu
+  Toolbar.svelte       # logo, filename, Import, Insert, Export (.md / PDF), Settings
   Sidebar.svelte       # file list, folders (icon/color picker, drag-reorder, context menu), rename
   Editor.svelte        # CodeMirror 6
   Preview.svelte       # marked.js render, word/char count
   Pane.svelte          # collapsible pane wrapper
   SettingsModal.svelte # dark mode, BYOK AI provider config, focus goal
-  TemplateModal.svelte # template picker + AI template-fill flow
+  AIModal.svelte       # template picker + AI template-fill / from-scratch flow (BYOK)
   TableEditor.svelte   # visual GFM table editor
   FocusBar.svelte      # focus mode word-count bar
 
 src/lib/utils/
   fsa.ts               # File System Access API + blob fallback
-  docx.ts              # mammoth.js DOCX→Markdown
+  docx.ts              # mammoth.js DOCX→Markdown (client-side)
+  pdf.ts               # client-side PDF export via browser print
+  delete.ts            # local note deletion
   nanoid.ts            # ID generator
-  ai.ts                # BYOK provider abstraction, generateFromTemplate()
-  sync.ts              # GitHub sync API client; folder metadata via .nota/workspace.json manifest
-  export.ts            # multi-format export API client
+  ai.ts                # BYOK provider abstraction (direct browser→provider), generateFromTemplate()
   table.ts             # GFM table rendering
+  storage.ts / idb.ts  # localStorage + IndexedDB helpers
 
 src/lib/templates/
   index.ts             # 40+ markdown templates
 
-server/src/routes/
-  auth.ts              # GitHub OAuth: authorize + callback → JWT
-  me.ts                # GET /me — user + plan (dormant)
-  sync.ts              # POST/DELETE sync — GitHub file sync (ungated)
-  export.ts            # POST /export — Pandoc subprocess (ungated)
-
 src/routes/
   +layout.svelte       # dark class on <html>
   +layout.ts           # prerender = true
-  +page.svelte         # three-pane layout, keyboard shortcuts
-
-.github/workflows/deploy.yml   # push main → build → gh-pages
-static/CNAME                   # nota.ratlabs.tech
+  +page.svelte         # three-pane layout, keyboard shortcuts, drag-drop import
 ```
 
 ## Svelte 5 Patterns Used
@@ -70,34 +65,29 @@ static/CNAME                   # nota.ratlabs.tech
 
 ## Current Status
 
-**All features shipped and open.** Editor, live preview, DOCX→MD, local file
-storage (FSA), Export .md, dark mode, PWA, rename — plus markdown templates,
-visual table editor, focus mode, GitHub repo sync, 5-format Pandoc export, and
-BYOK AI template-fill. No paywall — every signed-in user has full access.
+**Local-only.** Everything runs client-side with no server. The former hosted
+backend (Bun/Hono on Fly.io: GitHub OAuth, repo sync, Pandoc export) was removed
+when the hosted service was retired, along with all payment plumbing. Clone and
+`npm run dev` — no env vars, no setup.
 
-## Features (all available to signed-in users)
+## Features (all client-side)
 
 | Feature | Notes |
 |---|---|
-| Markdown editor + live preview | — |
-| DOCX → Markdown | mammoth.js |
-| Local file storage (FSA) | File System Access API + blob fallback |
-| Export .md | — |
+| Markdown editor + live preview | CodeMirror 6 + marked |
+| DOCX → Markdown | mammoth.js, client-side |
+| Local file storage | File System Access API + blob fallback, IndexedDB/localStorage |
+| Export | `.md` and PDF (browser print) |
 | Markdown templates (40+) | `src/lib/templates/index.ts` |
 | Visual table editor | `TableEditor.svelte` |
 | Focus mode | word-goal tracking |
-| Export PDF / HTML / DOCX / EPUB / RST | Pandoc backend |
-| GitHub repo sync | needs GitHub OAuth + repo scope; folder color/icon/order sync via `.nota/workspace.json` manifest (last-write-wins on `foldersUpdatedAt`) |
-| AI template-fill (BYOK) | user supplies own API key, stored browser-side |
+| AI template-fill (BYOK) | user supplies own API key, stored browser-side, direct browser→provider |
+| Dark mode + installable PWA | — |
 
-**Paywall deferred.** Pro gating was removed in `f460e1a` until a payment
-provider ships. The `users.plan` column + `/me` exposure stay dormant as
-plumbing for a future gate — no endpoint currently checks it.
+## Notes for contributors
 
-## Roadmap
-
-- **Phase 1.5** ✅ Markdown templates, visual table editor, focus mode
-- **Phase 2** ✅ Backend (Bun + Hono, SQLite) + GitHub OAuth
-- **Phase 3** ✅ GitHub repo sync
-- **Phase 4** ✅ Pandoc exports — Stripe payment still **deferred** (in progress, separate)
-- **Phase 5** ✅ AI template-fill — delivered as **BYOK** (multi-provider), not server-side credits
+- No backend to run or deploy. `npm run build` emits a static site to `build/`.
+- AI is opt-in and BYOK: keys live in `localStorage` and are sent straight to the
+  user's chosen provider (Anthropic / OpenAI / OpenRouter / custom). Never proxied.
+- Pre-existing `svelte-check` notes: mammoth's `convertToHtml` type def and a few
+  a11y warnings — runtime is fine.
