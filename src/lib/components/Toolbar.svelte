@@ -2,16 +2,13 @@
   import { theme } from '$lib/state/theme.svelte';
   import { files } from '$lib/state/files.svelte';
   import { focus } from '$lib/state/focus.svelte';
-  import { auth } from '$lib/state/auth.svelte';
   import { convertDocxToMarkdown } from '$lib/utils/docx';
-  import { exportToFormat, type ExportFormat, ExportError } from '$lib/utils/export';
   import { exportAsPdf, PdfError } from '$lib/utils/pdf';
   import { openFile } from '$lib/utils/fsa';
   import AIModal from '$lib/components/AIModal.svelte';
   import TableEditor from '$lib/components/TableEditor.svelte';
   import SettingsModal from '$lib/components/SettingsModal.svelte';
   import { editorBus } from '$lib/state/editor-bus.svelte';
-  import { syncAndReplace, SyncError } from '$lib/utils/sync';
 
   let fileInput: HTMLInputElement;
   let showAI = $state(false);
@@ -19,7 +16,6 @@
   let showInsertMenu = $state(false);
   let showExportMenu = $state(false);
   let showImportMenu = $state(false);
-  let showAccountMenu = $state(false);
   let showSettings = $state(false);
   let mobileMenuOpen = $state(false);
 
@@ -48,19 +44,8 @@
   let importToast = $state<string | null>(null);
   let importToastTimer: ReturnType<typeof setTimeout> | undefined;
 
-  type SyncState = 'idle' | 'syncing' | 'success' | 'error'
-  let syncState = $state<SyncState>('idle')
-  let syncError = $state<string | null>(null)
-
   function closeMenus() {
-    showInsertMenu = false; showExportMenu = false; showImportMenu = false; showAccountMenu = false;
-  }
-
-  function toggleAccountMenu() {
-    showAccountMenu = !showAccountMenu
-    showInsertMenu = false
-    showExportMenu = false
-    showImportMenu = false
+    showInsertMenu = false; showExportMenu = false; showImportMenu = false;
   }
 
   async function handleOpenDisk() {
@@ -68,20 +53,6 @@
     const result = await openFile();
     if (!result) return;
     files.addFile({ name: result.name, content: result.content, handle: result.handle, dirty: false });
-  }
-
-  async function handleSync() {
-    if (syncState === 'syncing') return
-    syncState = 'syncing'
-    syncError = null
-    try {
-      await syncAndReplace()
-      syncState = 'success'
-      setTimeout(() => { syncState = 'idle' }, 2000)
-    } catch (err) {
-      syncState = 'error'
-      syncError = err instanceof SyncError ? err.message : 'Sync failed'
-    }
   }
 
   function exportMd() {
@@ -96,7 +67,7 @@
     URL.revokeObjectURL(url);
   }
 
-  async function handleExport(format: 'md' | 'pdf' | ExportFormat) {
+  async function handleExport(format: 'md' | 'pdf') {
     const active = files.activeFile;
     if (!active) return;
 
@@ -106,17 +77,11 @@
     try {
       if (format === 'md') {
         exportMd();
-      } else if (format === 'pdf') {
-        await exportAsPdf(active.content, active.name);
       } else {
-        await exportToFormat(active.content, format, active.name);
+        await exportAsPdf(active.content, active.name);
       }
     } catch (err) {
-      if (err instanceof ExportError || err instanceof PdfError) {
-        exportError = err.message;
-      } else {
-        exportError = 'Export failed';
-      }
+      exportError = err instanceof PdfError ? err.message : 'Export failed';
     }
   }
 
@@ -157,37 +122,6 @@
   </div>
 
   <div class="toolbar-center">
-    {#if auth.user}
-      <button
-        class="btn-secondary sync-btn"
-        onclick={handleSync}
-        disabled={syncState === 'syncing'}
-        title={syncState === 'error'
-          ? (syncError ?? 'Sync failed')
-          : syncState === 'syncing'
-            ? 'Syncing…'
-            : syncState === 'success'
-              ? 'Synced'
-              : 'Sync to GitHub'}
-        class:sync-error={syncState === 'error'}
-        class:sync-success={syncState === 'success'}
-        aria-label="Sync to GitHub"
-      >
-        <svg class="gh-icon" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
-          <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
-        </svg>
-        {#if syncState === 'syncing'}
-          Syncing…
-        {:else if syncState === 'success'}
-          Synced ✓
-        {:else if syncState === 'error'}
-          Sync error
-        {:else}
-          Sync
-        {/if}
-      </button>
-    {/if}
-
     <button class="btn-icon focus-btn" onclick={focus.enter} title="Focus mode (F11)" aria-label="Enter focus mode">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/>
@@ -198,7 +132,7 @@
     <div class="menu-wrapper">
       <button
         class="btn-secondary import-btn"
-        onclick={() => { showImportMenu = !showImportMenu; showExportMenu = false; showInsertMenu = false; showAccountMenu = false; }}
+        onclick={() => { showImportMenu = !showImportMenu; showExportMenu = false; showInsertMenu = false; }}
         title="Import a document"
         aria-label="Import document"
         aria-haspopup="menu"
@@ -222,7 +156,7 @@
     <div class="menu-wrapper">
       <button
         class="btn-secondary ai-btn"
-        onclick={() => { showInsertMenu = !showInsertMenu; showExportMenu = false; showImportMenu = false; showAccountMenu = false; }}
+        onclick={() => { showInsertMenu = !showInsertMenu; showExportMenu = false; showImportMenu = false; }}
         title="Insert — AI, tables, diagrams, blocks"
         aria-label="Insert menu"
         aria-haspopup="menu"
@@ -257,7 +191,7 @@
     <div class="menu-wrapper">
       <button
         class="btn-secondary"
-        onclick={() => { showExportMenu = !showExportMenu; showInsertMenu = false; showAccountMenu = false; }}
+        onclick={() => { showExportMenu = !showExportMenu; showInsertMenu = false; }}
         disabled={!files.activeFile}
         title="Export current file"
         aria-haspopup="menu"
@@ -269,17 +203,13 @@
         <div class="menu-dropdown" role="menu">
           <button onclick={() => handleExport('md')} class="menu-option">.md (Markdown)</button>
           <button onclick={() => handleExport('pdf')} class="menu-option">PDF (Print)</button>
-          <button onclick={() => handleExport('html')} class="menu-option">HTML</button>
-          <button onclick={() => handleExport('docx')} class="menu-option">DOCX (Word)</button>
-          <button onclick={() => handleExport('epub')} class="menu-option">EPUB (eBook)</button>
-          <button onclick={() => handleExport('rst')} class="menu-option">RST (reStructuredText)</button>
         </div>
       {/if}
     </div>
 
     <button
       class="btn-icon"
-      onclick={() => { showSettings = true; showInsertMenu = false; showExportMenu = false; showAccountMenu = false; }}
+      onclick={() => { showSettings = true; showInsertMenu = false; showExportMenu = false; }}
       title="Settings"
       aria-label="Open settings"
     >
@@ -310,54 +240,6 @@
       {theme.dark ? '☀️' : '🌙'}
     </button>
 
-    <div class="menu-wrapper">
-      {#if auth.user}
-        <button
-          class="account-trigger"
-          onclick={toggleAccountMenu}
-          title={auth.user.login}
-          aria-label="Account menu"
-          aria-haspopup="menu"
-          aria-expanded={showAccountMenu}
-        >
-          {#if auth.user.avatar_url}
-            <img class="avatar" src={auth.user.avatar_url} alt={auth.user.login} />
-          {:else}
-            <span class="avatar avatar-fallback">{auth.user.login.charAt(0).toUpperCase()}</span>
-          {/if}
-        </button>
-        {#if showAccountMenu}
-          <div class="menu-dropdown account-dropdown" role="menu">
-            <div class="account-header">
-              {#if auth.user.avatar_url}
-                <img class="avatar" src={auth.user.avatar_url} alt={auth.user.login} />
-              {:else}
-                <span class="avatar avatar-fallback">{auth.user.login.charAt(0).toUpperCase()}</span>
-              {/if}
-              <span class="account-login">{auth.user.login}</span>
-            </div>
-            <div class="menu-divider"></div>
-            <span class="menu-credits">
-              Plan
-              <span class="menu-plan">{auth.user.plan === 'pro' ? 'Pro' : 'Free'}</span>
-            </span>
-            <div class="menu-divider"></div>
-            {#if !auth.user.has_repo_scope}
-              <div class="menu-divider"></div>
-              <span class="menu-notice">Repo access needed — <a href={auth.signInUrl} class="sync-reconnect">Reconnect</a></span>
-            {/if}
-            <div class="menu-divider"></div>
-            <button onclick={() => { auth.logout(); showAccountMenu = false; }} class="menu-option">Sign Out</button>
-          </div>
-        {/if}
-      {:else}
-        <a class="btn-secondary" href={auth.signInUrl}>Sign in</a>
-      {/if}
-    </div>
-
-    {#if auth.error}
-      <span class="auth-error">{auth.error}</span>
-    {/if}
     {#if exportError}
       <span class="export-error">{exportError}</span>
     {/if}
@@ -406,18 +288,7 @@
       <div class="sheet-grid">
         <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => handleExport('md'))}>.md</button>
         <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => handleExport('pdf'))}>PDF</button>
-        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => handleExport('html'))}>HTML</button>
-        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => handleExport('docx'))}>DOCX</button>
-        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => handleExport('epub'))}>EPUB</button>
-        <button class="sheet-btn" disabled={!files.activeFile} onclick={() => runMobile(() => handleExport('rst'))}>RST</button>
       </div>
-
-      {#if auth.user}
-        <span class="menu-heading">Sync</span>
-        <div class="sheet-grid">
-          <button class="sheet-btn" onclick={() => runMobile(handleSync)}>⎇ Sync GitHub</button>
-        </div>
-      {/if}
 
       <span class="menu-heading">View</span>
       <div class="sheet-grid">
@@ -425,16 +296,6 @@
         <button class="sheet-btn" onclick={() => runMobile(() => focus.enter())}>🎯 Focus</button>
         <button class="sheet-btn" onclick={() => runMobile(() => showSettings = true)}>⚙ Settings</button>
         <button class="sheet-btn" onclick={() => runMobile(() => location.reload())}>↻ Refresh</button>
-      </div>
-
-      <span class="menu-heading">Account</span>
-      <div class="sheet-grid">
-        {#if auth.user}
-          <span class="sheet-account">{auth.user.login}</span>
-          <button class="sheet-btn" onclick={() => runMobile(() => auth.logout())}>Sign out</button>
-        {:else}
-          <a class="sheet-btn" href={auth.signInUrl} onclick={closeMobileMenu}>Sign in with GitHub</a>
-        {/if}
       </div>
 
       <button class="sheet-close" onclick={closeMobileMenu}>Close</button>
@@ -582,7 +443,7 @@
     display: block;
   }
 
-  .sync-btn, .ai-btn, .import-btn {
+  .ai-btn, .import-btn {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
@@ -590,34 +451,6 @@
 
   .ai-btn svg, .import-btn svg {
     display: block;
-  }
-
-  .auth-error {
-    font-size: 0.75rem;
-    color: var(--danger, #e05252);
-  }
-
-  .gh-icon {
-    display: block;
-  }
-
-  .sync-btn.sync-success {
-    color: var(--accent);
-    border-color: var(--accent);
-  }
-
-  .sync-btn.sync-error {
-    color: var(--danger, #e05252);
-    border-color: var(--danger, #e05252);
-  }
-
-  .sync-reconnect {
-    color: var(--accent);
-    text-decoration: none;
-  }
-
-  .sync-reconnect:hover {
-    text-decoration: underline;
   }
 
   .menu-wrapper {
@@ -678,82 +511,6 @@
     letter-spacing: 0.04em;
     color: var(--text-muted);
     padding: 0.3rem 0.7rem 0.15rem;
-  }
-
-  .menu-notice {
-    font-size: 0.7rem;
-    color: var(--text-muted);
-    padding: 0.35rem 0.7rem;
-    line-height: 1.4;
-  }
-
-  .menu-credits {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.72rem;
-    color: var(--text);
-    padding: 0.35rem 0.7rem;
-  }
-
-  .menu-plan {
-    font-size: 0.6rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--accent);
-    background: var(--accent-bg);
-    padding: 0.05rem 0.3rem;
-    border-radius: 3px;
-  }
-
-  .account-header {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.7rem;
-  }
-
-  .account-login {
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--text);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .account-trigger {
-    background: none;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    border-radius: 50%;
-  }
-
-  .avatar {
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    border: 1px solid var(--border);
-    object-fit: cover;
-    display: block;
-  }
-
-  .avatar-fallback {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--accent-bg);
-    color: var(--accent);
-    font-size: 0.72rem;
-    font-weight: 700;
-  }
-
-  .account-trigger:hover .avatar {
-    border-color: var(--accent);
   }
 
   .export-error {
@@ -837,10 +594,6 @@
   }
   .sheet-btn:disabled { opacity: 0.4; }
   .sheet-btn:active { background: var(--accent-bg); }
-  .sheet-account {
-    display: flex; align-items: center; padding: 0.7rem 0.8rem;
-    font-size: 0.85rem; font-weight: 600; color: var(--text-muted);
-  }
   .sheet-close {
     width: 100%; margin-top: 0.4rem; padding: 0.8rem;
     border: none; border-radius: 8px; background: var(--accent); color: var(--accent-fg);

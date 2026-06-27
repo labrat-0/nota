@@ -1,7 +1,6 @@
 <script lang="ts">
   import { templates, CATEGORIES, type TemplateCategory, type Template } from '$lib/templates/index';
   import { files } from '$lib/state/files.svelte';
-  import { auth } from '$lib/state/auth.svelte';
   import { aiconfig } from '$lib/state/aiconfig.svelte';
   import { generateFromTemplate, generateDocument, AIError } from '$lib/utils/ai';
 
@@ -26,14 +25,10 @@
   let aiState = $state<AIState>('idle');
   let aiError = $state<string | null>(null);
 
-  // AI gating: signed in → provider configured.
-  type AIGate = 'signed-out' | 'not-configured' | 'ready';
+  // AI gating: BYOK provider configured → ready.
+  type AIGate = 'not-configured' | 'ready';
   const aiGate = $derived<AIGate>(
-    !auth.user
-      ? 'signed-out'
-      : !aiconfig.isConfigured
-        ? 'not-configured'
-        : 'ready',
+    !aiconfig.isConfigured ? 'not-configured' : 'ready',
   );
 
   function resetAI() {
@@ -141,11 +136,7 @@
           disabled={aiState === 'loading'}
         ></textarea>
 
-        {#if aiGate === 'signed-out'}
-          <p class="ai-notice">
-            <a href={auth.signInUrl} class="ai-link">Sign in with GitHub</a> to use AI
-          </p>
-        {:else if aiGate === 'not-configured'}
+        {#if aiGate === 'not-configured'}
           <p class="ai-notice">Set up an AI provider in Settings</p>
         {/if}
         {#if aiError}
@@ -209,11 +200,7 @@
           disabled={aiState === 'loading'}
         ></textarea>
 
-        {#if aiGate === 'signed-out'}
-          <p class="ai-notice">
-            <a href={auth.signInUrl} class="ai-link">Sign in with GitHub</a> to use AI
-          </p>
-        {:else if aiGate === 'not-configured'}
+        {#if aiGate === 'not-configured'}
           <p class="ai-notice">Set up an AI provider in Settings</p>
         {/if}
         {#if aiError}
@@ -473,13 +460,6 @@
     font-size: 0.72rem;
     color: var(--text-muted);
   }
-
-  .ai-link {
-    color: var(--accent);
-    text-decoration: none;
-  }
-
-  .ai-link:hover { text-decoration: underline; }
 
   .ai-error-msg {
     margin: 0;

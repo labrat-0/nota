@@ -10,11 +10,9 @@
   import BottomTabBar from '$lib/components/BottomTabBar.svelte';
   import { layout } from '$lib/state/layout.svelte';
   import { focus } from '$lib/state/focus.svelte';
-  import { files, ready } from '$lib/state/files.svelte';
+  import { files } from '$lib/state/files.svelte';
   import { saveFile, saveFileAs } from '$lib/utils/fsa';
   import { convertDocxToMarkdown } from '$lib/utils/docx';
-  import { auth } from '$lib/state/auth.svelte';
-  import { syncAndReplace, pullFromRemote } from '$lib/utils/sync';
   import { onMount } from 'svelte';
 
   let isMobile = $state(false);
@@ -23,29 +21,6 @@
 
   function checkMobile() {
     isMobile = window.innerWidth < 640;
-  }
-
-  // Reconcile with GitHub on load for signed-in, repo-scoped users. A fresh
-  // device (untouched default workspace) pulls remote content; otherwise a full
-  // push+pull merge runs. Failures (offline / server down) are swallowed so the
-  // app still loads.
-  async function autoSync() {
-    await auth.init();
-    if (!auth.user) return;
-    if (!auth.user.has_repo_scope) {
-      auth.setError('GitHub repo access not granted — sign out and sign in again to enable sync.');
-      return;
-    }
-    await ready;
-    try {
-      if (files.isPristineDefault()) await pullFromRemote();
-      else await syncAndReplace();
-    } catch (err) {
-      // Non-fatal to app load, but surface it so a failed pull is diagnosable
-      // instead of silently doing nothing.
-      console.error('Auto-sync failed:', err);
-      auth.setError(err instanceof Error ? `Sync failed: ${err.message}` : 'Sync failed.');
-    }
   }
 
   function handleDragEnter(e: DragEvent) {
@@ -84,35 +59,6 @@
   }
 
   onMount(() => {
-    const params = new URLSearchParams(window.location.search)
-    const session = params.get('session')
-    const token = params.get('token') // legacy redirect, kept for transition
-    const errorParam = params.get('error')
-    const cloud = params.get('cloud')
-    const cloudProvider = params.get('provider')
-
-    if (session || token || errorParam || cloud) {
-      const url = new URL(window.location.href)
-      for (const p of ['session', 'token', 'error', 'cloud', 'provider']) {
-        url.searchParams.delete(p)
-      }
-      history.replaceState({}, '', url)
-    }
-
-    if (errorParam === 'auth_failed') {
-      auth.setError('Sign in failed. Please try again.')
-    }
-
-    if (cloud === 'error' && cloudProvider) {
-      auth.setError(`Could not link ${cloudProvider}. Please try again.`)
-    }
-
-    void (async () => {
-      if (session) await auth.exchangeSession(session);
-      else if (token) auth.setToken(token);
-      autoSync();
-    })();
-
     // Check mobile on mount
     checkMobile()
     window.addEventListener('resize', checkMobile)

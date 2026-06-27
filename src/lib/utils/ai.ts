@@ -129,7 +129,7 @@ async function callOpenAICompat(
     'content-type': 'application/json',
   };
   if (provider === 'openrouter') {
-    headers['HTTP-Referer'] = 'https://nota.ratlabs.tech';
+    headers['HTTP-Referer'] = 'http://localhost:5173';
     headers['X-Title'] = 'Nota';
   }
 

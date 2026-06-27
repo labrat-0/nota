@@ -77,7 +77,7 @@ describe('generateDocument — openai-compat shape', () => {
     await generateDocument('hi')
 
     const headers = (mockFetch.mock.calls[0][1] as RequestInit).headers as Record<string, string>
-    expect(headers['HTTP-Referer']).toBe('https://nota.ratlabs.tech')
+    expect(headers['HTTP-Referer']).toBe('http://localhost:5173')
     expect(headers['X-Title']).toBe('Nota')
   })
 

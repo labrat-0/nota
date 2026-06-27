@@ -1,7 +1,9 @@
 {
 	"name": "nota",
-	"private": true,
+	"private": false,
 	"version": "0.0.1",
+	"description": "A fast, local-first markdown editor in the browser. Write, preview, and export — your files stay on your machine.",
+	"license": "MIT",
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev",
@@ -11,8 +13,7 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test": "vitest run",
-		"test:watch": "vitest",
-		"test:server": "cd server && bun test"
+		"test:watch": "vitest"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-static": "^3.0.10",
