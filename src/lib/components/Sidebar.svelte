@@ -339,7 +339,7 @@
       🗑 Delete Document
     </button>
     <div class="sb-credit">
-      <em>created with ☕ by <a href="https://ratlabs.tech" target="_blank" rel="noopener noreferrer">labrat mick</a></em>
+      <em>Nota · open source · MIT</em>
     </div>
   </div>
 
@@ -487,8 +487,6 @@
     text-align: center; font-size: 0.62rem; color: var(--text-faint);
     padding-top: 0.2rem;
   }
-  .sb-credit a { color: var(--text-muted); text-decoration: none; }
-  .sb-credit a:hover { color: var(--accent); text-decoration: underline; }
   .folder-delete { margin-right: 0.2rem; }
   .folder-header:hover .folder-delete { display: inline-block; }
   .folder-children { padding-left: 0.7rem; }
