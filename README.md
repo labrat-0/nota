@@ -1,10 +1,21 @@
 <div align="center">
 
+<a href="https://ratlabs.tech"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/ratlabs-banner.svg" alt="RatLabs · Nota" width="100%"></a>
+
+![typescript](https://img.shields.io/badge/typescript-svelte-39d353?style=for-the-badge&labelColor=000000&color=0b130c&logo=svelte&logoColor=39d353)
+![data](https://img.shields.io/badge/data-local--first-39d353?style=for-the-badge&labelColor=000000&color=0b130c)
+![license](https://img.shields.io/badge/license-MIT-39d353?style=for-the-badge&labelColor=000000&color=0b130c)
+[![ratlabs](https://img.shields.io/badge/ratlabs-lab-39d353?style=for-the-badge&labelColor=000000&color=0b130c)](https://ratlabs.tech)
+
+</div>
+
+<div align="center">
+
 # ✍️ Nota
 
 ### A fast, local-first markdown editor in your browser.
 
-**Write. Preview. Export. Done — entirely on your machine.**
+**Write. Preview. Export. Done, entirely on your machine.**
 
 ![PWA](https://img.shields.io/badge/PWA-installable-blueviolet)
 ![BYOK AI](https://img.shields.io/badge/AI-bring%20your%20own%20key-black)
@@ -16,8 +27,7 @@
 
 ## What is Nota?
 
-Nota is a distraction-free **markdown editor that runs fully in your browser** —
-no account, no sign-up, no telemetry, no server. Open it, write, and your words
+Nota is a distraction-free **markdown editor that runs fully in your browser**: no account, no sign-up, no telemetry, no server. Open it, write, and your words
 stay on *your* machine.
 
 It's a single static web app. Clone it, run it, and everything works offline:
@@ -59,7 +69,7 @@ npm install
 npm run dev            # http://localhost:5173
 ```
 
-That's it — open the URL and start writing.
+That's it, open the URL and start writing.
 
 To produce a static bundle you can host anywhere (or just open from disk):
 
@@ -68,15 +78,14 @@ npm run build          # outputs to ./build
 npm run preview        # serve the production build locally
 ```
 
-The build in `./build` is plain static files — drop them on any static host
+The build in `./build` is plain static files, drop them on any static host
 (Netlify, GitHub Pages, an S3 bucket, your own box) or serve them locally.
 
 ---
 
 ## AI template-fill (optional, bring your own key)
 
-AI is entirely opt-in and runs **directly from your browser to your provider** —
-no key ever touches a server.
+AI is entirely opt-in and runs **directly from your browser to your provider**: no key ever touches a server.
 
 1. Open **Settings** (gear icon).
 2. Choose a provider: OpenAI, Anthropic, OpenRouter, or a custom OpenAI-compatible endpoint.
@@ -107,4 +116,14 @@ Lean, static, offline-first.
 
 ## License
 
-[MIT](./LICENSE) — use it, fork it, ship it.
+[MIT](./LICENSE), use it, fork it, ship it.
+
+---
+
+<div align="center">
+
+<a href="https://github.com/labrat-0"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/ratlabs-footer.svg" alt="Loss is nothing else but change, and change is Nature's delight. Marcus Aurelius" width="100%"></a>
+
+<sub>Built by <a href="https://github.com/labrat-0">Mick Donahue</a> at <a href="https://ratlabs.tech">RatLabs</a> · <a href="https://mickdonahue.io">write-ups</a></sub>
+
+</div>
