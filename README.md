@@ -1,11 +1,11 @@
 <div align="center">
 
-<a href="https://ratlabs.tech"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/ratlabs-banner.svg" alt="RatLabs · Nota" width="100%"></a>
+<a href="https://ratlabs.tech"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/ratlabs-banner.svg?v=202611281514" alt="RatLabs · Nota" width="100%"></a>
 
-![typescript](https://img.shields.io/badge/typescript-svelte-39d353?style=for-the-badge&labelColor=000000&color=0b130c&logo=svelte&logoColor=39d353)
-![data](https://img.shields.io/badge/data-local--first-39d353?style=for-the-badge&labelColor=000000&color=0b130c)
-![license](https://img.shields.io/badge/license-MIT-39d353?style=for-the-badge&labelColor=000000&color=0b130c)
-[![ratlabs](https://img.shields.io/badge/ratlabs-lab-39d353?style=for-the-badge&labelColor=000000&color=0b130c)](https://ratlabs.tech)
+![typescript](https://img.shields.io/badge/typescript-svelte-24283b?style=for-the-badge&labelColor=1a1b26&color=24283b&logo=svelte&logoColor=7aa2f7)
+![data](https://img.shields.io/badge/data-local--first-24283b?style=for-the-badge&labelColor=1a1b26&color=24283b)
+![license](https://img.shields.io/badge/license-MIT-24283b?style=for-the-badge&labelColor=1a1b26&color=24283b)
+[![ratlabs](https://img.shields.io/badge/ratlabs-lab-24283b?style=for-the-badge&labelColor=1a1b26&color=24283b)](https://ratlabs.tech)
 
 </div>
 
@@ -122,7 +122,7 @@ Lean, static, offline-first.
 
 <div align="center">
 
-<a href="https://github.com/labrat-0"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/ratlabs-footer.svg" alt="Loss is nothing else but change, and change is Nature's delight. Marcus Aurelius" width="100%"></a>
+<a href="https://github.com/labrat-0"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/ratlabs-footer.svg?v=202611281514" alt="Loss is nothing else but change, and change is Nature's delight. Marcus Aurelius" width="100%"></a>
 
 <sub>Built by <a href="https://github.com/labrat-0">Mick Donahue</a> at <a href="https://ratlabs.tech">RatLabs</a> · <a href="https://mickdonahue.io">write-ups</a></sub>
 
