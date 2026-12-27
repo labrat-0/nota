@@ -1,8 +1,8 @@
 <div align="center">
 
-<a href="https://github.com/labrat-0/nota"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/hero.svg?v=202612271" alt="Nota: A fast markdown editor in your browser." width="100%"></a>
+<a href="https://github.com/labrat-0/nota"><img src="https://cdn.jsdelivr.net/gh/labrat-0/nota@f0cc880d6048c77c0ed38c3ff822b90f2ddbc4ba/.github/hero.svg" alt="Nota: A fast markdown editor in your browser." width="100%"></a>
 
-<a href="https://ratlabs.tech"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/badges.svg?v=1" alt="typescript: svelte, data: local-first, license: MIT, ratlabs: lab" width="641"></a>
+<a href="https://ratlabs.tech"><img src="https://cdn.jsdelivr.net/gh/labrat-0/nota@f0cc880d6048c77c0ed38c3ff822b90f2ddbc4ba/.github/badges.svg" alt="typescript: svelte, data: local-first, license: MIT, ratlabs: lab" width="641"></a>
 
 </div>
 
@@ -116,7 +116,7 @@ Lean, static, offline-first.
 
 <div align="center">
 
-<a href="https://github.com/labrat-0"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/ratlabs-footer.svg?v=202612271" alt="Loss is nothing else but change, and change is Nature's delight. Marcus Aurelius" width="100%"></a>
+<a href="https://github.com/labrat-0"><img src="https://cdn.jsdelivr.net/gh/labrat-0/nota@f0cc880d6048c77c0ed38c3ff822b90f2ddbc4ba/.github/ratlabs-footer.svg" alt="Loss is nothing else but change, and change is Nature's delight. Marcus Aurelius" width="100%"></a>
 
 <sub>Built by <a href="https://github.com/labrat-0">Mick Donahue</a> at <a href="https://ratlabs.tech">RatLabs</a> · <a href="https://mickdonahue.io">write-ups</a></sub>
 
