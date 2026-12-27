@@ -1,27 +1,24 @@
 <div align="center">
 
-<a href="https://ratlabs.tech"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/ratlabs-banner.svg?v=202611290858" alt="RatLabs · Nota" width="100%"></a>
+<a href="https://github.com/labrat-0/nota"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/hero.svg?v=202612271" alt="Nota: A fast markdown editor in your browser." width="100%"></a>
 
-![typescript](https://img.shields.io/badge/typescript-svelte-24283b?style=for-the-badge&labelColor=1a1b26&color=24283b&logo=svelte&logoColor=7aa2f7)
-![data](https://img.shields.io/badge/data-local--first-24283b?style=for-the-badge&labelColor=1a1b26&color=24283b)
-![license](https://img.shields.io/badge/license-MIT-24283b?style=for-the-badge&labelColor=1a1b26&color=24283b)
-[![ratlabs](https://img.shields.io/badge/ratlabs-lab-24283b?style=for-the-badge&labelColor=1a1b26&color=24283b)](https://ratlabs.tech)
-
-</div>
-
-<div align="center">
-
-# ✍️ Nota
-
-### A fast, local-first markdown editor in your browser.
-
-**Write. Preview. Export. Done, entirely on your machine.**
-
-![PWA](https://img.shields.io/badge/PWA-installable-blueviolet)
-![BYOK AI](https://img.shields.io/badge/AI-bring%20your%20own%20key-black)
-![License](https://img.shields.io/badge/license-MIT-green)
+![typescript](https://img.shields.io/badge/typescript-svelte-2f3744?style=for-the-badge&labelColor=0c0f14&color=2f3744&logo=svelte&logoColor=edf3fb)
+![data](https://img.shields.io/badge/data-local--first-2f3744?style=for-the-badge&labelColor=0c0f14&color=2f3744)
+![license](https://img.shields.io/badge/license-MIT-2f3744?style=for-the-badge&labelColor=0c0f14&color=2f3744)
+[![ratlabs](https://img.shields.io/badge/ratlabs-lab-2f3744?style=for-the-badge&labelColor=0c0f14&color=2f3744)](https://ratlabs.tech)
 
 </div>
+
+<h1 align="center">Nota</h1>
+
+<p align="center"><b>Write. Preview. Export. Done, entirely on your machine.</b></p>
+
+<p align="center">
+<a href="#features"><b>Features</b></a> ·
+<a href="#run-it-locally"><b>Run it</b></a> ·
+<a href="#ai-template-fill-optional-bring-your-own-key"><b>AI fill</b></a> ·
+<a href="#tech-stack"><b>Tech stack</b></a>
+</p>
 
 ---
 
@@ -44,17 +41,17 @@ and hate friction.
 
 | | |
 |---|---|
-| ⚡ **Instant** | Loads in a blink. Static app, no onboarding, cursor's already blinking. |
-| 👁️ **Live preview** | Rendered markdown side-by-side as you type, with word/character counts. |
-| 🔒 **Yours by default** | Files live in your browser storage and on *your* disk via the File System Access API. Nothing leaves your machine. |
-| 📐 **40+ templates** | Meeting notes, READMEs, blog posts, specs, and more. |
-| ▦ **Visual table editor** | Build GFM tables without counting pipes. |
-| 🎯 **Focus mode** | Word-goal tracking to hit your daily target. |
-| 📥 **DOCX → Markdown** | Drop in a Word doc, get clean markdown out (mammoth.js, client-side). |
-| 📦 **Export** | One click to `.md` or **PDF** (via the browser print dialog). |
-| 🧠 **AI, on your terms (BYOK)** | Bring your own key (OpenAI, Anthropic, OpenRouter, or any compatible endpoint). Your key stays in your browser. |
-| 🌙 **Dark mode** | Of course. |
-| 📱 **Installable PWA** | Add to home screen. Works offline. Feels native. |
+| **Instant** | Loads in a blink. Static app, no onboarding, cursor's already blinking. |
+| **Live preview** | Rendered markdown side-by-side as you type, with word/character counts. |
+| **Yours by default** | Files live in your browser storage and on *your* disk via the File System Access API. Nothing leaves your machine. |
+| **40+ templates** | Meeting notes, READMEs, blog posts, specs, and more. |
+| **Visual table editor** | Build GFM tables without counting pipes. |
+| **Focus mode** | Word-goal tracking to hit your daily target. |
+| **DOCX → Markdown** | Drop in a Word doc, get clean markdown out (mammoth.js, client-side). |
+| **Export** | One click to `.md` or **PDF** (via the browser print dialog). |
+| **AI, on your terms (BYOK)** | Bring your own key (OpenAI, Anthropic, OpenRouter, or any compatible endpoint). Your key stays in your browser. |
+| **Dark mode** | Of course. |
+| **Installable PWA** | Add to home screen. Works offline. Feels native. |
 
 ---
 
@@ -122,7 +119,7 @@ Lean, static, offline-first.
 
 <div align="center">
 
-<a href="https://github.com/labrat-0"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/ratlabs-footer.svg?v=202611290858" alt="Loss is nothing else but change, and change is Nature's delight. Marcus Aurelius" width="100%"></a>
+<a href="https://github.com/labrat-0"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/ratlabs-footer.svg?v=202612271" alt="Loss is nothing else but change, and change is Nature's delight. Marcus Aurelius" width="100%"></a>
 
 <sub>Built by <a href="https://github.com/labrat-0">Mick Donahue</a> at <a href="https://ratlabs.tech">RatLabs</a> · <a href="https://mickdonahue.io">write-ups</a></sub>
 
