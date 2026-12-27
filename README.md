@@ -2,10 +2,7 @@
 
 <a href="https://github.com/labrat-0/nota"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/hero.svg?v=202612271" alt="Nota: A fast markdown editor in your browser." width="100%"></a>
 
-![typescript](https://img.shields.io/badge/typescript-svelte-2f3744?style=for-the-badge&labelColor=0c0f14&color=2f3744&logo=svelte&logoColor=edf3fb)
-![data](https://img.shields.io/badge/data-local--first-2f3744?style=for-the-badge&labelColor=0c0f14&color=2f3744)
-![license](https://img.shields.io/badge/license-MIT-2f3744?style=for-the-badge&labelColor=0c0f14&color=2f3744)
-[![ratlabs](https://img.shields.io/badge/ratlabs-lab-2f3744?style=for-the-badge&labelColor=0c0f14&color=2f3744)](https://ratlabs.tech)
+<a href="https://ratlabs.tech"><img src="https://raw.githubusercontent.com/labrat-0/nota/main/.github/badges.svg?v=1" alt="typescript: svelte, data: local-first, license: MIT, ratlabs: lab" width="641"></a>
 
 </div>
 
